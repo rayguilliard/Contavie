@@ -9,7 +9,7 @@
   background: #fff;
   font-synthesis: none;
   font-size: 15px;
-  --green: #276653;
+  --green: #183d35;
   --muted: #64716c;
   --line: #e1e7e3;
   --sidebar: #f7f8f5;
@@ -207,30 +207,15 @@ small {
 }
 .brand {
   display: flex;
-  gap: 14px;
   align-items: center;
+  min-width: 0;
   padding: 0 12px;
 }
-.brand-mark {
-  width: 57px;
-  height: 57px;
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
-  color: #fff;
-  background: var(--green);
-}
-.brand strong {
+.brand-logo {
   display: block;
-  font-size: 30px;
-  letter-spacing: -0.9px;
-  line-height: 1.15;
-}
-.brand div > span {
-  display: block;
-  font-size: 17px;
-  margin-top: 5px;
-  color: var(--muted);
+  width: 100%;
+  max-width: 232px;
+  height: auto;
 }
 .main-nav {
   margin-top: 42px;
@@ -684,7 +669,10 @@ small {
 }
 .login-box .brand {
   padding: 0;
-  margin-bottom: 48px;
+  margin-bottom: 40px;
+}
+.login-box .brand-logo {
+  max-width: 280px;
 }
 .login-box h1 {
   font-size: 30px;
@@ -895,10 +883,6 @@ dialog p {
   }
   .brand {
     padding: 0 5px;
-    gap: 10px;
-  }
-  .brand strong {
-    font-size: 23px;
   }
   .list-header {
     padding: 25px 16px 18px;
@@ -953,19 +937,6 @@ dialog p {
   }
   .sidebar {
     padding: 24px 10px 15px;
-  }
-  .brand strong {
-    font-size: 20px;
-  }
-  .brand-mark {
-    width: 39px;
-    height: 42px;
-  }
-  .brand-mark svg {
-    width: 27px;
-  }
-  .brand div > span {
-    font-size: 14px;
   }
   .main-nav {
     margin-top: 35px;
@@ -1056,21 +1027,9 @@ dialog p {
   }
   .brand {
     padding: 0;
-    gap: 9px;
   }
-  .brand-mark {
-    height: 36px;
-    width: 35px;
-    border-radius: 9px;
-  }
-  .brand-mark svg {
-    width: 24px;
-  }
-  .brand strong {
-    font-size: 20px;
-  }
-  .brand div > span {
-    display: none;
+  .brand-logo {
+    max-width: 180px;
   }
   .main-nav {
     margin: 0;
@@ -1300,9 +1259,6 @@ dialog p {
   }
   .login-box h1 {
     font-size: 28px;
-  }
-  .login-page .brand div > span {
-    display: block;
   }
   .login-box .demo-label {
     margin-top: 15px;

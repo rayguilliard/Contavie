@@ -1,17 +1,17 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { ContactRound, X } from "lucide-react";
+import { X } from "lucide-react";
 import type { Account, Person } from "../../shared/types";
 import { displayName } from "../../shared/types";
 export function Brand() {
   return (
     <div className="brand">
-      <span className="brand-mark">
-        <ContactRound size={31} strokeWidth={1.6} />
-      </span>
-      <div>
-        <strong>Ray.Land</strong>
-        <span>Kontakte</span>
-      </div>
+      <img
+        className="brand-logo"
+        src="/brand/contavie-logo.svg"
+        alt="Contavie"
+        width="644"
+        height="175"
+      />
     </div>
   );
 }

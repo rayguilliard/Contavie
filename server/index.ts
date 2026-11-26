@@ -18,7 +18,7 @@ if (!config.production) {
 }
 const server = app.listen(config.port, config.host, () =>
   console.log(
-    `Ray.Land Kontakte läuft auf ${config.appUrl}${config.demo ? " (DEMO)" : ""}`,
+    `Contavie läuft auf ${config.appUrl}${config.demo ? " (DEMO)" : ""}`,
   ),
 );
 for (const signal of ["SIGINT", "SIGTERM"])

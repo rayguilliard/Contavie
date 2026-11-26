@@ -26,6 +26,8 @@
 
 **Deine Kontakte. Dein Überblick.** Contavie bringt mehrere Google-Konten in eine persönliche Weboberfläche. Kontakte lassen sich gemeinsam oder nach Konto anzeigen; die Herkunft bleibt sichtbar. Die Anwendung ist zum Selbsthosten gedacht und steht unter der **GNU Affero General Public License v3.0**.
 
+**100 % vibecoded.** Contavie entsteht durch Vibe Coding mit KI-Unterstützung.
+
 ## Funktionen
 
 | Bereich | In der ersten Version |
@@ -43,7 +45,7 @@ Gleiche Kontakte in verschiedenen Konten bleiben getrennt. Änderungen werden im
 
 **Erste Version, in Entwicklung.** Anwendung und Docker-Konfiguration sind vorbereitet. Für den echten Betrieb sind ein eigener Google-OAuth-Client und die Einrichtung der Zielumgebung erforderlich. Der Start auf einer konkreten Synology und die Verbindung mit echten Google-Konten müssen dort geprüft werden.
 
-Die erste Oberfläche trägt noch den Namen „Ray.Land Kontakte“. Contavie und das Logo sind vorläufig.
+Die Anwendung verwendet das Contavie-Logo auf der Anmeldung und in der Navigation sowie passende Browser- und App-Icons. Name und Logo sind vorläufig.
 
 ## Einrichtung und Betrieb
 

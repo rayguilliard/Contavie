@@ -41,15 +41,18 @@ Die Wortmarke ist in Pfade umgewandelt. Für die SVG-Dateien ist keine Schriftin
 
 ## Einbindung in eine Webapp
 
-Die benötigten Dateien in das öffentliche Asset-Verzeichnis der Anwendung übernehmen. Beispiel bei Ablage direkt im Webroot:
+Die Anwendung verwendet die Wort-Bild-Marke auf der Anmeldung und in der Navigation. Die ausgelieferten Dateien liegen in `public/`: Wortmarke unter `public/brand/`, Favicons und App-Icons direkt im Webroot. Die HTML-Einbindung steht in [`index.html`](../../index.html); das [Webmanifest](../../public/site.webmanifest) legt Namen und Icons für das Hinzufügen zum Home-Bildschirm fest.
+
+Bei einer Aktualisierung der SVG-Master auch die entsprechenden Dateien in `public/` aktualisieren. Die aktuelle Einbindung:
 
 ```html
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="theme-color" content="#183D35">
+<link rel="manifest" href="/site.webmanifest">
 ```
 
-Für ein Webmanifest stehen Icons mit 192 und 512 Pixeln bereit. Ihre tatsächlichen Pfade richten sich nach der Einbindung in die Anwendung.
+Das Webmanifest nutzt `/app-icon-192.png` und `/app-icon-512.png`. Es ist keine Offline-Funktion eingerichtet.
 
 Name und Gestaltung sind vorläufig. Diese Dateien enthalten keine markenrechtliche Freigabe.

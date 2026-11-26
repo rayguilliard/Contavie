@@ -4,7 +4,7 @@
 
 Alle Kommandos werden im Projektverzeichnis ausgeführt.
 
-Contavie – Contacts WebApp. Die erste Oberfläche trägt den Namen „Ray.Land Kontakte“.
+Contavie – persönliche Kontakte-Webapp.
 
 Persönliche Weboberfläche für mehrere Google-Konten. Deutsche Kontaktliste mit Suche, Kontofilter, Favoritenfilter, Detailansicht und Formularen zum Anlegen, Bearbeiten und Löschen. Die People API liest und schreibt direkt im jeweils ausgewählten Google-Konto. Gleiche Kontakte aus verschiedenen Konten werden bewusst getrennt angezeigt.
 
