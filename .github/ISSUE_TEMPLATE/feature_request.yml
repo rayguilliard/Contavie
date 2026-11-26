@@ -1,0 +1,23 @@
+name: Idee vorschlagen
+description: Einen Anwendungsfall oder eine Verbesserung vorstellen.
+title: "[Idee] "
+body:
+  - type: textarea
+    id: usecase
+    attributes:
+      label: Was möchtest du erreichen?
+      description: Beschreibe den konkreten Anwendungsfall oder das heutige Problem.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Dein Vorschlag
+      description: Wie könnte Contavie dabei helfen?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativen und weitere Hinweise
+      description: Gibt es einen bisherigen Weg oder ein Beispiel mit erfundenen Daten?

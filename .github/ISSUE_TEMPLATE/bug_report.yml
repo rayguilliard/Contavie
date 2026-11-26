@@ -1,0 +1,40 @@
+name: Fehler melden
+description: Ein Problem nachvollziehbar beschreiben.
+title: "[Fehler] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Bitte verwende erfundene Kontaktdaten. Entferne persönliche Daten und Zugangsdaten aus Screenshots und Protokollen.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Was passiert?
+      description: Beschreibe das Problem und was du stattdessen erwartet hast.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Schritte zum Nachstellen
+      placeholder: |
+        1. … öffnen
+        2. … auswählen
+        3. … beobachten
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version oder Commit
+      placeholder: Commit-Kennung oder Versionsnummer, falls bekannt
+  - type: input
+    id: environment
+    attributes:
+      label: Umgebung
+      placeholder: Browser, Betriebssystem und Art der Installation
+  - type: textarea
+    id: context
+    attributes:
+      label: Weitere Hinweise
+      description: Bereinigte Screenshots oder relevante Fehlermeldungen, falls hilfreich.
