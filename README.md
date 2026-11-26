@@ -13,6 +13,7 @@
 </p>
 
 <p align="center">
+  <a href="#einblicke">Einblicke</a> ·
   <a href="#funktionen">Funktionen</a> ·
   <a href="docs/installation.md">Einrichtung</a> ·
   <a href="CONTRIBUTING.md">Mitmachen</a> ·
@@ -27,6 +28,21 @@
 **Deine Kontakte. Dein Überblick.** Contavie bringt mehrere Google-Konten in eine persönliche Weboberfläche. Kontakte lassen sich gemeinsam oder nach Konto anzeigen; die Herkunft bleibt sichtbar. Die Anwendung ist zum Selbsthosten gedacht und steht unter der **GNU Affero General Public License v3.0**.
 
 **100 % vibecoded.** Contavie entsteht durch Vibe Coding mit KI-Unterstützung.
+
+## Einblicke
+
+Die Screenshots zeigen die lokale Demo mit ausschließlich erfundenen Kontakten und Konten. Es besteht keine Verbindung zu echten Google-Konten.
+
+**Desktop · Kontaktübersicht und Details**
+
+![Contavie auf dem Desktop: mehrere Konten, Kontaktliste und Detailansicht mit Beispieldaten](docs/screenshots/desktop.png)
+
+**Mobil · Anmeldung und Kontaktliste**
+
+<p align="center">
+  <img src="docs/screenshots/mobile-login.png" alt="Mobile Anmeldung bei Contavie im Demo-Modus" width="260">
+  <img src="docs/screenshots/mobile-contacts.png" alt="Mobile Kontaktliste von Contavie mit erfundenen Beispieldaten" width="260">
+</p>
 
 ## Funktionen
 
