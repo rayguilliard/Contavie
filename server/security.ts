@@ -105,6 +105,11 @@ export function publicError(error: unknown): ApiError {
 /** Mutation queues are independent per Google account. */
 export class AccountQueue {
   private pending = new Map<string, Promise<unknown>>();
+  runMany<T>(ids: string[], work: () => Promise<T>): Promise<T> {
+    const ordered = [...new Set(ids)].sort();
+    const acquire = (index: number): Promise<T> => index === ordered.length ? work() : this.run(ordered[index], () => acquire(index + 1));
+    return acquire(0);
+  }
   run<T>(id: string, work: () => Promise<T>): Promise<T> {
     const next = (this.pending.get(id) ?? Promise.resolve())
       .catch(() => {})

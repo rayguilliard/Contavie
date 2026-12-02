@@ -16,6 +16,9 @@ import {
   randomToken,
 } from "./security.ts";
 import { GoogleProvider, type ContactsProvider } from "./provider.ts";
+import { updateBulkLabel } from "./bulk-labels.ts";
+import { BatchMover, BatchStore } from "./batches.ts";
+import { ContactMover, MoveJournal } from "./moves.ts";
 import type { Changes } from "../shared/types.ts";
 
 const contactFields = z
@@ -151,9 +154,11 @@ export function createApp(
       config.googleClientSecret,
       `${config.appUrl}/oauth/callback`,
     );
+  const mover = new ContactMover(provider, new MoveJournal(config.dataDir, config.key, config.demo));
   const sessions = new Map<string, Session>(),
     pending = new Map<string, Pending>(),
     queue = new AccountQueue();
+  const batches = new BatchMover(new BatchStore(config.dataDir, config.key, config.demo), provider, mover, queue, (id) => !!vault.get(id));
   const secure = config.appUrl.startsWith("https:");
   const cookieName = secure ? "__Host-rayland" : "rayland";
   const oauth = () =>
@@ -398,6 +403,40 @@ export function createApp(
       res.redirect("/?oauth=failed");
     }
   });
+  app.get("/api/labels", async (_req, res) => {
+    const result = await Promise.all(vault.accounts.map(async ({ id }) => {
+      try {
+        return { labels: await provider.listLabels(id), failures: [] };
+      } catch {
+        return { labels: [], failures: [{ accountId: id, message: "Labels konnten nicht geladen werden. Bitte aktualisieren." }] };
+      }
+    }));
+    res.json({ labels: result.flatMap((r) => r.labels), failures: result.flatMap((r) => r.failures) });
+  });
+  app.post("/api/accounts/:id/labels", async (req, res) => {
+    const id = resourceId.parse(req.params.id);
+    const { name } = z.object({ name: z.string().trim().min(1).max(200) }).strict().parse(req.body);
+    if (!vault.get(id)) throw new ApiError(404, "Konto nicht gefunden.");
+    const label = await queue.run(id, () => provider.createLabel(id, name));
+    res.status(201).json(label);
+  });
+  app.delete("/api/accounts/:id/labels/:labelId", async (req, res) => {
+    const id = resourceId.parse(req.params.id), label = resourceId.parse(req.params.labelId);
+    z.object({ confirmed: z.literal(true) }).strict().parse(req.body);
+    await queue.run(id, async () => {
+      if (!vault.get(id)) throw new ApiError(404, "Konto nicht gefunden.");
+      if (!provider.deleteEmptyLabel) throw new ApiError(503, "Label-Löschen ist derzeit nicht verfügbar.");
+      await provider.deleteEmptyLabel(id, `contactGroups/${label}`);
+    });
+    res.json({ deleted: true });
+  });
+  app.post("/api/accounts/:id/contacts/:contactId/labels/:labelId", async (req, res) => {
+    const id = resourceId.parse(req.params.id), contact = resourceId.parse(req.params.contactId), label = resourceId.parse(req.params.labelId);
+    const body = z.object({ assigned: z.boolean(), etag: z.string().min(1).max(1000) }).strict().parse(req.body);
+    if (!vault.get(id)) throw new ApiError(404, "Konto nicht gefunden.");
+    const person = await queue.run(id, () => provider.setLabel(id, `people/${contact}`, `contactGroups/${label}`, body.assigned, body.etag));
+    res.json({ accountId: id, person });
+  });
   app.get("/api/contacts", async (req, res) => {
     const ids =
       typeof req.query.accountId === "string"
@@ -429,6 +468,47 @@ export function createApp(
     if (!vault.get(id)) throw new ApiError(404, "Konto nicht gefunden.");
     const person = await queue.run(id, () => provider.create(id, changes));
     res.status(201).json({ accountId: id, person });
+  });
+  app.post("/api/accounts/:id/contacts/labels", async (req, res) => {
+    const id = resourceId.parse(req.params.id);
+    const body = z.object({
+      labelResourceName: z.string().regex(/^contactGroups\/[a-zA-Z0-9_-]{1,200}$/), confirmed: z.literal(true), assigned: z.boolean().default(true),
+      contacts: z.array(z.object({ resourceName: z.string().regex(/^people\/[a-zA-Z0-9_-]{1,200}$/), etag: z.string().min(1).max(1000) }).strict()).min(1).max(2000),
+    }).strict().parse(req.body);
+    const result = await queue.run(id, async () => {
+      if (!vault.get(id)) throw new ApiError(404, "Google-Konto nicht verbunden.");
+      return updateBulkLabel(provider, id, body.labelResourceName, body.contacts, body.assigned);
+    });
+    res.json({ results: result });
+  });
+  app.get("/api/move-batches", (_req, res) => res.json(batches.list()));
+  app.post("/api/move-batches", async (req, res) => {
+    const body = z.object({
+      requestId: z.string().uuid(), targetAccountId: resourceId, confirmed: z.literal(true),
+      contacts: z.array(z.object({ accountId: resourceId, resourceName: z.string().regex(/^people\/[a-zA-Z0-9_-]{1,200}$/), etag: z.string().min(1).max(1000) }).strict()).min(1).max(2000),
+      label: z.object({ accountId: resourceId, resourceName: z.string().regex(/^contactGroups\/[a-zA-Z0-9_-]{1,200}$/), name: z.string().min(1).max(200) }).strict().optional(),
+    }).strict().parse(req.body);
+    res.status(202).json(await batches.create(body));
+  });
+  app.post("/api/move-batches/:id/:action", (req, res) => {
+    const id = z.string().uuid().parse(req.params.id), action = z.enum(["pause", "resume", "cancel"]).parse(req.params.action);
+    z.object({}).strict().parse(req.body);
+    res.json(action === "pause" ? batches.pause(id) : action === "cancel" ? batches.cancel(id) : batches.resume(id));
+  });
+  app.get("/api/accounts/:id/contacts/:contactId/move", (req, res) => {
+    const id = resourceId.parse(req.params.id), contact = resourceId.parse(req.params.contactId);
+    if (!vault.get(id)) throw new ApiError(404, "Konto nicht gefunden.");
+    res.json(mover.pending(id, `people/${contact}`));
+  });
+  app.post("/api/accounts/:id/contacts/:contactId/move", async (req, res) => {
+    const id = resourceId.parse(req.params.id), contact = resourceId.parse(req.params.contactId);
+    const body = z.object({ targetAccountId: resourceId, etag: z.string().min(1).max(1000), confirmed: z.literal(true) }).strict().parse(req.body);
+    if (!vault.get(id) || !vault.get(body.targetAccountId)) throw new ApiError(404, "Ursprungs- oder Zielkonto ist nicht verbunden.");
+    const result = await queue.runMany([id, body.targetAccountId], async () => {
+      if (!vault.get(id) || !vault.get(body.targetAccountId)) throw new ApiError(404, "Ursprungs- oder Zielkonto ist nicht verbunden.");
+      return mover.move(id, `people/${contact}`, body.targetAccountId, body.etag);
+    });
+    res.json(result);
   });
   app.patch("/api/accounts/:id/contacts/:contactId", async (req, res) => {
     const id = resourceId.parse(req.params.id),

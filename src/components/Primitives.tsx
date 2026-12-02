@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { ContactRound, X } from "lucide-react";
 import type { Account, Person } from "../../shared/types";
 import { displayName } from "../../shared/types";
 export function Brand() {
@@ -24,6 +24,16 @@ export function Dot({ color }: { color: string }) {
     />
   );
 }
+export function avatarInitials(name: string) {
+  return name
+    .normalize("NFC")
+    .split(/\s+/u)
+    .map((part) => part.match(/\p{L}/u)?.[0] || "")
+    .filter(Boolean)
+    .slice(0, 2)
+    .join("")
+    .toLocaleUpperCase("de-DE");
+}
 export function Avatar({
   person,
   large = false,
@@ -32,19 +42,14 @@ export function Avatar({
   large?: boolean;
 }) {
   const name = displayName(person);
-  const initials = name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((s) => s[0])
-    .join("")
-    .toUpperCase();
+  const initials = avatarInitials(name);
   const palette = ["sage", "lavender", "peach", "blue", "rose"];
   return (
     <span
       aria-hidden="true"
       className={`avatar ${large ? "large" : ""} ${palette[(name.charCodeAt(0) || 0) % palette.length]}`}
     >
-      {initials}
+      {initials || <ContactRound size={large ? 36 : 20} />}
     </span>
   );
 }

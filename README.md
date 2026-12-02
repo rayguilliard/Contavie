@@ -46,10 +46,12 @@ Die Screenshots zeigen die lokale Demo mit ausschließlich erfundenen Kontakten 
 
 ## Funktionen
 
-| Bereich | In der ersten Version |
+| Bereich | Aktueller Funktionsumfang |
 | --- | --- |
 | Konten | Mehrere Google-Konten verbinden und benennen |
-| Überblick | Suche, Kontofilter und Favoritenfilter |
+| Überblick | Suche, Kontofilter, Favoriten und „Ohne Label“ |
+| Labels | Gemeinsame Anzeige mit Kontofarben, anlegen, einzeln oder mehrfach zuweisen/entfernen und leere Labels löschen |
+| Verschieben | Einzelne Kontakte, Mehrfachauswahl oder alle Mitglieder eines Labels in ein anderes Konto übertragen |
 | Kontakte | Anlegen, bearbeiten und mit Bestätigung löschen |
 | Details | Mehrere E-Mails, Telefonnummern und Adressen; Firma, Position, Geburtstag und Notizen |
 | Darstellung | Deutsche Oberfläche mit mobiler Ansicht |
@@ -59,13 +61,13 @@ Gleiche Kontakte in verschiedenen Konten bleiben getrennt. Änderungen werden im
 
 ## Entwicklungsstand
 
-**Erste Version, in Entwicklung.** Anwendung und Docker-Konfiguration sind vorbereitet. Für den echten Betrieb sind ein eigener Google-OAuth-Client und die Einrichtung der Zielumgebung erforderlich. Der Start auf einer konkreten Synology und die Verbindung mit echten Google-Konten müssen dort geprüft werden.
+**In Entwicklung.** Die App unterstützt inzwischen Google-Labels, Mehrfachauswahl und bestätigte Übertragungen zwischen Konten. Der Betrieb mit zwei Google-Konten wurde auf einer Synology geprüft. Für eine eigene Installation sind ein eigener Google-OAuth-Client und die Einrichtung der Zielumgebung erforderlich; daraus folgt keine Prüfung jeder NAS-Konfiguration.
 
 Die Anwendung verwendet das Contavie-Logo auf der Anmeldung und in der Navigation sowie passende Browser- und App-Icons. Name und Logo sind vorläufig.
 
 ## Einrichtung und Betrieb
 
-Die vollständige [Installations- und Betriebsanleitung](docs/installation.md) führt durch Google-OAuth, Konfiguration, Docker-Start und Sicherung.
+Die vollständige [Installations- und Betriebsanleitung](docs/installation.md) führt durch Google-OAuth, Konfiguration, Docker-Start und Sicherung. Die [Bedienungsanleitung](docs/usage.md) erklärt Labels, Mehrfachauswahl, Kontaktübertragungen und unterbrochene Vorgänge.
 
 - [Voraussetzungen](docs/installation.md#voraussetzungen)
 - [Google für mehrere Konten einrichten](docs/installation.md#google-für-mehrere-konten-einrichten)
@@ -73,7 +75,8 @@ Die vollständige [Installations- und Betriebsanleitung](docs/installation.md) f
 - [Hosting auf der Synology](docs/installation.md#hosting-auf-der-synology)
 - [Betrieb und Datensicherheit](docs/installation.md#betrieb-und-datensicherheit)
 - [Entwicklung und Prüfungen](docs/installation.md#entwicklung-und-prüfungen)
-- [Umfang und Grenzen der ersten Version](docs/installation.md#umfang-der-ersten-version)
+- [Umfang und Grenzen](docs/installation.md#umfang-der-ersten-version)
+- [Labels und Kontakte verwalten](docs/usage.md)
 
 Für die lokale Entwicklung wird **Node.js 24** benötigt. Eigene Google-Zugangsdaten werden lokal eingerichtet und gehören nicht ins Repository.
 

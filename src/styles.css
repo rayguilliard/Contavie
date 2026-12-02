@@ -1276,3 +1276,82 @@ dialog p {
     scroll-behavior: auto !important;
   }
 }
+
+/* Google label filters and account-specific memberships */
+.contact-labels { display:flex; flex-wrap:wrap; gap:7px; }
+.contact-label-chip { display:inline-block; max-width:100%; padding:5px 10px; border-radius:8px; background:#edf3ef; color:#285e4b; font-size:13px; overflow-wrap:anywhere; }
+
+/* Account-owned labels in the left navigator. */
+.sidebar-navigation-scroll { flex:1; min-height:0; overflow-y:auto; margin-top:0; }
+.sidebar-navigation-scroll .accounts-nav { overflow:visible; }
+.labels-nav { margin:22px 8px 12px; padding-top:18px; border-top:1px solid var(--line); }
+.labels-nav-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.labels-nav h2 { margin:0; padding-left:3px; font-size:16px; color:var(--muted); font-weight:650; }
+.label-account-group { margin-top:14px; }
+.label-account-group h3 { display:flex; align-items:center; gap:7px; min-width:0; font-size:11px; color:var(--muted); font-weight:500; padding:0 5px; margin:0 0 5px; }
+.label-account-group h3 span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.label-account-group .dot { width:7px; height:7px; flex-shrink:0; }
+.label-nav { display:flex; align-items:center; gap:10px; width:100%; min-height:38px; padding:9px 7px; text-align:left; border-radius:7px; font-size:14px; }
+.label-nav svg { flex-shrink:0; color:var(--muted); }
+.label-nav > span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.label-nav small { color:var(--muted); font-variant-numeric:tabular-nums; }
+.label-nav:hover { background:#ecf0e9; }
+.label-nav.active { background:var(--selection); color:var(--green); font-weight:600; }
+.empty-labels { font-size:12px; margin:8px 6px; }
+.manage-labels { display:inline-flex; align-items:center; gap:6px; margin-top:9px; font-size:13px; }
+.label-assignment-list { display:grid; gap:5px; max-height:min(46dvh,400px); overflow:auto; margin:18px 0; }
+.label-assignment { display:flex; flex-direction:row; align-items:center; gap:10px; padding:11px 9px; margin:0; border-radius:7px; background:#f7f8f5; font-weight:400; cursor:pointer; }
+.label-assignment input[type="checkbox"] { width:18px; height:18px; flex:none; margin:0; accent-color:var(--green); }
+.label-assignment svg { flex:none; color:var(--muted); }
+.label-assignment span { overflow-wrap:anywhere; min-width:0; }
+.label-contact-name { line-height:1.7; }
+@media (max-width:740px) {
+  .sidebar-navigation-scroll { display:contents; }
+  .labels-nav { grid-column:1/-1; margin:0; padding:8px 0 0; max-height:155px; overflow-y:auto; }
+  .labels-nav h2 { font-size:13px; }
+  .labels-nav-heading .icon-button { min-height:28px; height:28px; width:28px; }
+  .label-nav { font-size:12px; min-height:32px; padding:7px; }
+  .label-account-group { margin-top:8px; }
+  .show-detail .sidebar .labels-nav { display:none; }
+}
+
+/* Cross-account confirmation stays readable on small screens. */
+.detail-toolbar { flex-wrap:wrap; }
+.move-source, .move-confirm { overflow-wrap:anywhere; }
+.move-confirm { display:flex; flex-direction:row; font-weight:400; align-items:flex-start; gap:10px; font-size:14px; line-height:1.5; margin:20px 0; }
+.move-confirm input[type="checkbox"] { width:18px; height:18px; flex:none; margin:2px 0 0; accent-color:var(--green); }
+
+.selection-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:9px 12px; margin-top:16px; font-size:13px; }
+.select-visible { display:flex; flex-direction:row; align-items:center; gap:8px; margin:0; font-weight:400; }
+.selection-toolbar button { font-size:12px; padding:7px 9px; }
+.selection-toolbar input[type="checkbox"], .contact-mark { width:18px; height:18px; margin:0; flex:none; accent-color:var(--green); }
+.person-entry { display:flex; align-items:center; gap:5px; }
+.person-entry .contact-mark { margin-left:9px; }
+.person-entry .person-row { flex:1; min-width:0; width:0; padding-left:9px; }
+.person-entry.marked { background:#e9f1eb; border-radius:7px; }
+.batch-preview { margin:14px 0; font-size:14px; }
+.batch-preview ul { max-height:150px; overflow:auto; padding-left:24px; }
+.batch-progress { width:100%; height:12px; accent-color:var(--green); margin:10px 0 16px; }
+.batch-actions { flex-wrap:wrap; }
+.batch-notice { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+@media (max-width:700px) { .selection-toolbar { gap:8px; } .selection-toolbar .secondary { width:100%; justify-content:center; } .batch-actions button { max-width:100%; white-space:normal; } }
+
+.bulk-label-account { border:1px solid var(--line); border-radius:8px; padding:14px; margin:16px 0; min-width:0; }
+.bulk-label-account legend { font-size:13px; font-weight:600; padding:0 5px; overflow-wrap:anywhere; max-width:100%; }
+.bulk-label-failures { max-height:220px; overflow:auto; overflow-wrap:anywhere; margin:16px 0; }
+
+.label-nav > .label-origins { display:flex; flex:none; gap:5px; overflow:visible; align-items:center; }
+.label-origins > span { display:inline-flex; }
+.label-origins .dot { width:8px; height:8px; }
+
+/* Separate sibling buttons keep label filtering and deletion keyboard accessible. */
+.label-nav-row { display:flex; align-items:center; gap:2px; min-width:0; }
+.label-nav-row > .label-nav { flex:1; min-width:0; }
+.label-delete { flex:none; width:32px; height:36px; color:var(--muted); }
+.label-delete:hover:not(:disabled) { color:var(--danger); background:#faefeb; }
+.empty-label-origin { display:flex; align-items:center; gap:9px; overflow-wrap:anywhere; }
+
+.selection-action-hints { margin-top:12px; padding:11px 12px; background:#f2f5ee; border-radius:8px; font-size:12px; line-height:1.55; overflow-wrap:anywhere; }
+.selection-action-hints p { margin:0 0 5px; }
+.selection-action-hints p:last-child { margin-bottom:0; }
+.selection-action-hints .text-button { padding:3px 0; text-align:left; }

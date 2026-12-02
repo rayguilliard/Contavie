@@ -90,8 +90,8 @@ Wichtige Variablen:
 ## Betrieb und Datensicherheit
 
 - **Eine persönliche Arbeitsfläche:** Alle verbundenen Konten gehören zu einer gemeinsamen App-Installation. Wer das App-Passwort kennt, kann auf alle darin verbundenen Konten zugreifen. Dies ist keine Anwendung mit getrennten Benutzermandanten.
-- Google-Tokens, E-Mail-Adressen und Kontonamen liegen verschlüsselt in `accounts.enc` im Docker-Volume. Die App speichert Kontakte nicht dauerhaft lokal; sie hält sie nur während der Anzeige im Browser/Arbeitsspeicher. Keine Kontaktdaten oder Tokens im Browser-LocalStorage.
-- Der AES-GCM-Schlüssel liegt separat in `.env`. **Volume und `.env` gemeinsam, geschützt sichern**. Bei einer Wiederherstellung müssen beide zusammenpassen. Den laufenden Container für eine konsistente Volumesicherung kurz stoppen. Der Healthcheck prüft nur den App-Prozess, nicht Google-Zugriffe.
+- Google-Tokens, E-Mail-Adressen und Kontonamen liegen verschlüsselt in `accounts.enc` im Docker-Volume. Für bestätigte Übertragungen speichert `moves.enc` zusätzlich die übertragenen Kontaktfelder und Vorgangskennungen; `move-batches.enc` enthält Auswahl und Fortschritt einer Sammelverschiebung. Alle drei Dateien verwenden AES-256-GCM mit demselben `ENCRYPTION_KEY`. Im normalen Abruf werden Kontakte nur im Browser/Arbeitsspeicher gehalten. Keine Kontaktdaten oder Tokens im Browser-LocalStorage.
+- Der AES-GCM-Schlüssel liegt separat in `.env`. **Das vollständige Volume einschließlich vorhandener Journale und `.env` gemeinsam, geschützt sichern**. Bei einer Wiederherstellung müssen beide zusammenpassen. Den laufenden Container für eine konsistente Volumesicherung kurz stoppen. Der Healthcheck prüft nur den App-Prozess, nicht Google-Zugriffe.
 - Browser-Sitzungen enden nach zwölf Stunden, nach Abmeldung oder Container-Neustart. Google-Kontoverbindungen bleiben bei Neustarts erhalten.
 - OAuth mit State, PKCE und Nonce; Sitzungen mit HttpOnly-Cookies, CSRF-Prüfung und begrenzten Anmeldeversuchen. Secrets verbleiben im Backend. Die Anwendung vertraut keinem beliebigen weitergereichten Client-IP-Header; hinter dem NAS-Proxy gilt das Anmeldelimit daher gemeinsam für dessen Verbindungen.
 - Beim Speichern werden nur geänderte Feldgruppen geschrieben. Weitere Telefonnummern/E-Mails sowie zusätzliche, nicht bearbeitete Google-Felder bleiben erhalten. ETags verhindern beim Aktualisieren das blinde Überschreiben eines inzwischen geänderten Kontakts.
@@ -119,9 +119,9 @@ Für eine lokale Demo mit acht ausschließlich erfundenen Kontakten kann `DEMO_M
 
 ## Umfang der ersten Version
 
-Enthalten: mehrere Google-Konten, Kontonamen, gemeinsame/getrennte Ansicht, Suche, Favoritenfilter anhand der Google-Gruppe „starred“, wiederholbare E-Mail-/Telefon-/Adressfelder, Name/Firma/Position, Geburtstage auch ohne Jahr, Notizen, explizite Löschbestätigung und mobile Ansicht.
+Enthalten: mehrere Google-Konten, Kontonamen, gemeinsame/getrennte Ansicht, Suche, Favoritenfilter anhand der Google-Gruppe „starred“, wiederholbare E-Mail-/Telefon-/Adressfelder, Name/Firma/Position, Geburtstage auch ohne Jahr, Notizen, explizite Löschbestätigung, Google-Labelverwaltung einschließlich Mehrfachzuweisung und -entfernung, Ohne-Label-Filter, bestätigte Einzel-/Sammelübertragungen zwischen Konten und mobile Ansicht.
 
-Weitere Funktionen wie Foto-Upload, Labelverwaltung, kontenübergreifendes Kopieren oder Zusammenführen, Offlinebetrieb und eigene lokale Zusatzfelder sind nicht implementiert. Profilinformationen und „Weitere Kontakte“ aus Google werden nicht als bearbeitbare persönliche Kontakte importiert. Vorhandene Fotos und Zusatzfelder werden bei der Bearbeitung anderer Felder nicht verändert.
+Weitere Funktionen wie direkter Foto-Upload, Umbenennen oder Löschen belegter Labels, automatisches Zusammenführen, Offlinebetrieb und eigene lokale Zusatzfelder sind nicht implementiert. Bei bestätigten Kontaktübertragungen werden vorhandene unterstützte Fotos und benutzerdefinierte Labels übernommen. Die [Bedienungsanleitung](usage.md) erklärt den aktuellen Ablauf und die Wiederaufnahme nach Unterbrechungen. Profilinformationen und „Weitere Kontakte“ aus Google werden nicht als bearbeitbare persönliche Kontakte importiert. Vorhandene Fotos und Zusatzfelder werden bei der Bearbeitung anderer Felder nicht verändert.
 
 Designreferenz: [design/concept.png](../design/concept.png); daraus abgeleitete Komponenten und Ergänzungen stehen in [design/spec.md](../design/spec.md).
 

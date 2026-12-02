@@ -19,6 +19,8 @@ COPY --from=build /app/dist ./dist
 COPY --from=build /app/server ./server
 COPY --from=build /app/shared ./shared
 COPY package.json ./
+# Synced source folders may have owner-only modes; the runtime user must read them.
+RUN chmod -R a+rX /app/server /app/shared /app/dist && chmod a+r /app/package.json
 USER 10001:10001
 EXPOSE 3080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD node -e "fetch('http://127.0.0.1:3080/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"

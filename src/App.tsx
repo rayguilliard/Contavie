@@ -1,13 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Account, Contact, ContactFailure } from "../shared/types";
-import { contactKey, displayName, favorite, version } from "../shared/types";
+import type { Account, Contact, ContactFailure, ContactLabel, MoveResult, BatchMove, BulkLabelItem } from "../shared/types";
+import { contactKey, displayName, favorite, version, labelKey, hasLabel, groupLabels, hasLabelView } from "../shared/types";
+import { contactsWithoutLabels, UNLABELED_FILTER } from "./label-filter";
+import { selectionActionState } from "./action-state";
 import { api, setCsrf, type Session } from "./api";
 import { Sidebar } from "./components/Sidebar";
 import { ContactList } from "./components/ContactList";
 import { ContactDetail } from "./components/ContactDetail";
+import { BulkLabelDialog } from "./components/BulkLabelDialog";
+import { BulkMoveDialog, type BulkIntent } from "./components/BulkMoveDialog";
+import { MoveContactDialog } from "./components/MoveContactDialog";
 import { ContactEditor } from "./components/ContactEditor";
 import { AccountSettings } from "./components/AccountSettings";
 import { Login } from "./components/Login";
+import { DeleteEmptyLabelDialog } from "./components/DeleteEmptyLabelDialog";
+import { CreateLabelDialog, ContactLabelsDialog } from "./components/LabelDialogs";
 import { Dialog, ErrorMessage } from "./components/Primitives";
 
 export default function App() {
@@ -64,6 +71,9 @@ function Workspace({
 }) {
   const [accounts, setAccounts] = useState<Account[]>([]),
     [contacts, setContacts] = useState<Contact[]>([]),
+    [labels, setLabels] = useState<ContactLabel[]>([]),
+    [labelFailures, setLabelFailures] = useState<ContactFailure[]>([]),
+    [selectedLabel, setSelectedLabel] = useState(""),
     [failures, setFailures] = useState<ContactFailure[]>([]);
   const [accountId, setAccountId] = useState(""),
     [favorites, setFavorites] = useState(false),
@@ -73,7 +83,17 @@ function Workspace({
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [settings, setSettings] = useState(false),
+    [creatingLabel, setCreatingLabel] = useState(false),
+    [deletingLabels, setDeletingLabels] = useState<ContactLabel[] | null>(null),
+    [managingLabels, setManagingLabels] = useState<Contact | null>(null),
     [editor, setEditor] = useState<"new" | "edit" | null>(null),
+    [marked, setMarked] = useState<Set<string>>(() => new Set()),
+    [removeLabels, setRemoveLabels] = useState(false),
+    [labelSelection, setLabelSelection] = useState<Contact[] | null>(null),
+    [bulkIntent, setBulkIntent] = useState<BulkIntent | null>(null),
+    [batchId, setBatchId] = useState(""),
+    [batches, setBatches] = useState<BatchMove[]>([]),
+    [moving, setMoving] = useState<Contact | null>(null),
     [deleting, setDeleting] = useState<Contact | null>(null),
     [deleteBusy, setDeleteBusy] = useState(false),
     [deleteError, setDeleteError] = useState(""),
@@ -84,15 +104,20 @@ function Workspace({
     setLoading(true);
     setError("");
     try {
-      const [a, c] = await Promise.all([
+      const [a, c, l] = await Promise.all([
         api<Account[]>("/api/accounts"),
         api<{ contacts: Contact[]; failures: ContactFailure[] }>(
           "/api/contacts",
         ),
+        api<{ labels: ContactLabel[]; failures: ContactFailure[] }>("/api/labels")
+          .catch(() => ({ labels: [], failures: [{ accountId: "", message: "Labels konnten nicht geladen werden. Bitte aktualisieren." }] })),
       ]);
       if (generation !== request.current) return;
       setAccounts(a);
       setContacts(c.contacts);
+      setLabels(l.labels);
+      setLabelFailures(l.failures);
+      setSelectedLabel((key) => key === UNLABELED_FILTER || groupLabels(l.labels).some((view) => view.key === key) ? key : "");
       setFailures(c.failures);
     } catch (e) {
       if (generation === request.current) setError((e as Error).message);
@@ -124,6 +149,12 @@ function Workspace({
       request.current++;
     };
   }, [load]);
+  const labelViews = useMemo(() => groupLabels(labels, accountId), [labels, accountId]);
+  const activeLabelView = labelViews.find((view) => view.key === selectedLabel);
+  const withoutLabels = selectedLabel === UNLABELED_FILTER;
+  const unlabeledUnavailable = !!error || [...failures, ...labelFailures].some((f) => !accountId || !f.accountId || f.accountId === accountId);
+  const unlabeled = useMemo(() => unlabeledUnavailable ? [] : contactsWithoutLabels(contacts, labels, accountId), [contacts, labels, accountId, unlabeledUnavailable]);
+  const unlabeledKeys = useMemo(() => new Set(unlabeled.map(contactKey)), [unlabeled]);
   const filtered = useMemo(() => {
     const q = query.trim().toLocaleLowerCase("de-DE");
     return contacts
@@ -131,6 +162,7 @@ function Workspace({
         (c) =>
           (!accountId || c.accountId === accountId) &&
           (!favorites || favorite(c.person)) &&
+          (!selectedLabel || (withoutLabels ? unlabeledKeys.has(contactKey(c)) : !!activeLabelView && hasLabelView(c, activeLabelView))) &&
           (!q ||
             JSON.stringify([
               c.person.names,
@@ -146,9 +178,72 @@ function Workspace({
       .sort((a, b) =>
         displayName(a.person).localeCompare(displayName(b.person), "de"),
       );
-  }, [contacts, accountId, favorites, query]);
+  }, [contacts, accountId, favorites, query, activeLabelView, selectedLabel, withoutLabels, unlabeledKeys]);
+  const labelCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const c of contacts) {
+      const resources = new Set(c.person.memberships?.map((m) => m.contactGroupMembership?.contactGroupResourceName).filter(Boolean));
+      for (const resource of resources) {
+        const key = `${c.accountId}:${resource}`;
+        counts[key] = (counts[key] || 0) + 1;
+      }
+    }
+    return counts;
+  }, [contacts]);
+  const markedContacts = useMemo(() => contacts.filter((c) => marked.has(contactKey(c))), [contacts, marked]);
+  const labelContacts = useMemo(() => activeLabelView ? contacts.filter((c) => hasLabelView(c, activeLabelView)) : [], [contacts, activeLabelView]);
+  const openBatch = batches.find((b) => b.status === "running" || b.status === "paused");
+  const actionState = selectionActionState({ loading, contacts: markedContacts, labelFailures, batch: openBatch, accountCount: accounts.length, labelAccounts: activeLabelView?.labels.map((l) => l.accountId) || [] });
+  const batchSnapshot = useRef<BatchMove[]>([]);
+  const updateBatches = useCallback((next: BatchMove[]) => {
+    const refresh = next.some((b) => b.status !== "running" && batchSnapshot.current.some((old) => old.id === b.id && (old.status !== b.status || old.items.filter((i) => i.status === "moved").length !== b.items.filter((i) => i.status === "moved").length)));
+    batchSnapshot.current = next; setBatches(next);
+    if (refresh) { void load(); }
+  }, [load]);
+  useEffect(() => {
+    let stopped = false;
+    api<BatchMove[]>("/api/move-batches").then((next) => { if (!stopped) updateBatches(next); }).catch(() => {});
+    return () => { stopped = true; };
+  }, [updateBatches]);
+  useEffect(() => {
+    if (!batches.some((b) => b.status === "running" || b.status === "paused")) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => { api<BatchMove[]>("/api/move-batches", { signal: controller.signal }).then(updateBatches).catch((e) => { if (e.name !== "AbortError") { setError("Fortschritt konnte nicht geladen werden. Die Verbindung wird erneut geprüft; der Vorgang bleibt gespeichert."); setBatches((previous) => [...previous]); } }); }, batches.some((b) => b.status === "running") ? 1200 : 3000);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [batches, updateBatches]);
   const current =
     filtered.find((c) => contactKey(c) === selected) || filtered[0];
+  function labelCreated(label: ContactLabel) {
+    request.current++;
+    setLoading(false);
+    setLabels((list) => [...list.filter((l) => labelKey(l) !== labelKey(label)), label]);
+    setLabelFailures((list) => list.filter((f) => f.accountId !== label.accountId));
+    setCreatingLabel(false);
+    setNotice("Label bei Google angelegt.");
+  }
+  function emptyLabelDeleted(label: ContactLabel) {
+    request.current++;
+    setLoading(false);
+    const remaining = labels.filter((l) => labelKey(l) !== labelKey(label));
+    setLabels((list) => list.filter((l) => labelKey(l) !== labelKey(label)));
+    setSelectedLabel((key) => key === UNLABELED_FILTER || groupLabels(remaining, accountId).some((v) => v.key === key) ? key : "");
+    setDeletingLabels(null);
+    setNotice("Leeres Label bei Google gelöscht.");
+  }
+  function labelMembershipChanged(contact: Contact) {
+    request.current++;
+    setLoading(false);
+    setContacts((list) => list.map((c) => contactKey(c) === contactKey(contact) ? contact : c));
+    setNotice("Labelzuordnung bei Google gespeichert.");
+  }
+  function bulkLabelsChanged(results: BulkLabelItem[]) {
+    request.current++; setLoading(false);
+    const updates = new Map(results.flatMap((r) => r.contact ? [[contactKey(r.contact), r.contact] as const] : []));
+    setContacts((previous) => previous.map((c) => updates.get(contactKey(c)) || c));
+    const assigned = new Set(results.filter((r) => r.status === "assigned" || r.status === "removed").map(contactKey));
+    setMarked((previous) => new Set([...previous].filter((key) => !assigned.has(key))));
+
+  }
   async function connect() {
     setError("");
     try {
@@ -171,6 +266,7 @@ function Workspace({
     ]);
     setSelected(contactKey(c));
     setAccountId("");
+    setSelectedLabel("");
     setFavorites(false);
     setQuery("");
     setEditor(null);
@@ -207,11 +303,25 @@ function Workspace({
       setError((e as Error).message);
     }
   }
+  function moved(result: MoveResult) {
+    if (!moving) return;
+    request.current++;
+    setContacts((list) => [...list.filter((c) => contactKey(c) !== contactKey(moving) && (!result.contact || contactKey(c) !== contactKey(result.contact))), ...(result.contact ? [result.contact] : [])]);
+    setAccountId(result.contact?.accountId || "");
+    setSelected(result.contact ? contactKey(result.contact) : "");
+    setQuery(""); setFavorites(false); setSelectedLabel("");
+    setMoving(null); setLoading(false); setNotice(result.message);
+    // A fresh read also brings newly created labels into the navigator.
+    void load();
+  }
   function disconnected(id: string) {
     request.current++;
     setAccounts((list) => list.filter((a) => a.id !== id));
     setContacts((list) => list.filter((c) => c.accountId !== id));
     setFailures((list) => list.filter((f) => f.accountId !== id));
+    setLabels((list) => list.filter((l) => l.accountId !== id));
+    setLabelFailures((list) => list.filter((f) => f.accountId !== id));
+    setSelectedLabel("");
     if (accountId === id) setAccountId("");
     setLoading(false);
   }
@@ -219,10 +329,29 @@ function Workspace({
     <div className={`workspace ${mobileDetail ? "show-detail" : ""}`}>
       <Sidebar
         accounts={accounts}
+        labelViews={labelViews}
+        labelCounts={labelCounts}
+        unlabeledCount={unlabeledUnavailable ? undefined : unlabeled.length}
+        unlabeledDisabled={loading || unlabeledUnavailable}
         selected={accountId}
+        selectedLabel={selectedLabel}
+        loading={loading}
+        createLabel={() => setCreatingLabel(true)}
+        deleteLabel={setDeletingLabels}
+        deleteLabelsDisabled={loading || !!failures.length || !!labelFailures.length || !!error}
+        chooseLabel={(label) => {
+          setMarked(new Set());
+          setSelectedLabel(label || "");
+          setFavorites(false);
+          setQuery("");
+          setSelected("");
+          setMobileDetail(false);
+        }}
         favorites={favorites}
         choose={(id, f = false) => {
+          setMarked(new Set());
           setAccountId(id);
+          setSelectedLabel((key) => id && !f && key === UNLABELED_FILTER ? key : "");
           setFavorites(f);
           setSelected("");
           setMobileDetail(false);
@@ -234,6 +363,8 @@ function Workspace({
       />
       <main className="workspace-main">
         <div className="messages">
+          {openBatch ? <div className="notice batch-notice" role="status"><span>Sammelverschiebung {openBatch.status === "running" ? "läuft" : "pausiert"}: {openBatch.items.filter((i) => i.status === "moved").length} / {openBatch.items.length}</span><button className="text-button" onClick={() => { setBulkIntent(null); setBatchId(openBatch.id); }}>Fortschritt öffnen</button></div> : null}
+          {!openBatch && batches.length ? <div className="notice batch-notice"><span>Letzte Sammelverschiebung: {batches.at(-1)!.items.filter((i) => i.status === "moved").length} / {batches.at(-1)!.items.length} Kontakte{batches.at(-1)!.status === "cancelled" ? " · Rest abgebrochen" : " · abgeschlossen"}</span><button className="text-button" onClick={() => { setBulkIntent(null); setBatchId(batches.at(-1)!.id); }}>Ergebnis ansehen</button></div> : null}
           {notice ? (
             <div className="notice" role="status">
               {notice}
@@ -246,6 +377,12 @@ function Workspace({
             </div>
           ) : null}
           {error ? <ErrorMessage>{error}</ErrorMessage> : null}
+          {labelFailures.map((f) => (
+            <div className="notice" role="status" key={`labels:${f.accountId}`}>
+              {accounts.find((a) => a.id === f.accountId)?.email ? `${accounts.find((a) => a.id === f.accountId)!.email}: ` : ""}
+              {f.message}
+            </div>
+          ))}
           {failures.map((f) => (
             <div className="error" role="alert" key={f.accountId}>
               <strong>
@@ -269,7 +406,25 @@ function Workspace({
         <div className="panes">
           <ContactList
             contacts={filtered}
+            marked={marked}
+            markedCount={markedContacts.length}
+            toggleMarked={(c) => setMarked((previous) => { const next = new Set(previous); const key = contactKey(c); if (next.has(key)) next.delete(key); else next.add(key); return next; })}
+            markVisible={() => setMarked((previous) => { const next = new Set(previous), all = filtered.every((c) => next.has(contactKey(c))); for (const c of filtered) { if (all) next.delete(contactKey(c)); else next.add(contactKey(c)); } return next; })}
+            clearMarked={() => setMarked(new Set())}
+            assignLabels={() => { setRemoveLabels(false); setLabelSelection(markedContacts); }}
+            removeLabels={() => { setRemoveLabels(true); setLabelSelection(markedContacts); }}
+            labelsDisabled={!!actionState.labelsReason}
+            labelsDisabledReason={actionState.labelsReason}
+            bulkDisabledReason={actionState.moveReason}
+            openProgress={openBatch ? () => { setBulkIntent(null); setBatchId(openBatch.id); } : undefined}
+            moveMarked={() => { setBatchId(""); setBulkIntent({ contacts: markedContacts }); }}
+            labelCount={labelContacts.length}
+            moveLabel={() => { if (activeLabelView?.labels.length === 1) { setBatchId(""); setBulkIntent({ contacts: labelContacts, label: activeLabelView.labels[0] }); } }}
+            labelMoveDisabled={(activeLabelView?.labels.length || 0) > 1}
+            bulkDisabled={!!actionState.moveReason}
             accounts={accounts}
+            selectedLabel={selectedLabel}
+            showLabelMove={!!activeLabelView}
             query={query}
             setQuery={setQuery}
             selected={current ? contactKey(current) : ""}
@@ -281,7 +436,9 @@ function Workspace({
             refresh={load}
             loading={loading}
             subtitle={
-              favorites
+              selectedLabel
+                ? `${withoutLabels ? "Ohne Label" : activeLabelView?.name || "Label"} · ${accounts.find((a) => a.id === accountId)?.name || "Alle Google-Konten"}`
+                : favorites
                 ? "Favoriten aus allen Konten"
                 : accounts.find((a) => a.id === accountId)?.name ||
                   "Alle Google-Konten"
@@ -290,8 +447,14 @@ function Workspace({
           />
           <ContactDetail
             contact={current}
+            labels={labels}
+            labelsBusy={loading}
+            removeLabels={() => { if (current) { setRemoveLabels(true); setLabelSelection([current]); } }}
+            manageLabels={() => setManagingLabels(current || null)}
             account={accounts.find((a) => a.id === current?.accountId)}
             edit={() => setEditor("edit")}
+            move={() => setMoving(current || null)}
+            canMove={accounts.length > 1 && !loading}
             remove={() => {
               setDeleteError("");
               setDeleting(current || null);
@@ -301,6 +464,12 @@ function Workspace({
           />
         </div>
       </main>
+      {labelSelection ? <BulkLabelDialog assigned={!removeLabels} contacts={labelSelection} accounts={accounts} labels={labels} close={() => setLabelSelection(null)} changed={bulkLabelsChanged} created={labelCreated} finished={(assigned, total) => setNotice(removeLabels ? `Labelzuordnung bei ${assigned} von ${total} Kontakten entfernt.` : `Label bei ${assigned} von ${total} ausgewählten Kontakten bestätigt.`)} /> : null}
+      {bulkIntent || batchId ? <BulkMoveDialog key={batchId || "preview"} intent={bulkIntent} batch={batches.find((b) => b.id === batchId)} accounts={accounts} close={() => { setBulkIntent(null); setBatchId(""); }} changed={(batch) => { updateBatches([...batchSnapshot.current.filter((b) => b.id !== batch.id), batch]); setBulkIntent(null); setBatchId(batch.id); }} /> : null}
+      {moving ? <MoveContactDialog contact={moving} accounts={accounts} close={() => setMoving(null)} moved={moved} /> : null}
+      {deletingLabels ? <DeleteEmptyLabelDialog labels={deletingLabels} accounts={accounts} close={() => setDeletingLabels(null)} deleted={emptyLabelDeleted} reload={load} /> : null}
+      {creatingLabel ? <CreateLabelDialog accounts={accounts} initialAccount={accountId} close={() => setCreatingLabel(false)} created={labelCreated} /> : null}
+      {managingLabels ? <ContactLabelsDialog contact={managingLabels} account={accounts.find((a) => a.id === managingLabels.accountId)} labels={labels} close={() => setManagingLabels(null)} changed={labelMembershipChanged} reload={load} /> : null}
       {settings ? (
         <AccountSettings
           accounts={accounts}

@@ -1,5 +1,5 @@
 import { ApiError } from "./security.ts";
-import { version, type Changes, type Person } from "../shared/types.ts";
+import { version, type Changes, type Person, type ContactLabel } from "../shared/types.ts";
 import type { ContactsProvider } from "./provider.ts";
 import type { Vault } from "./vault.ts";
 export function demoProvider(vault: Vault): ContactsProvider {
@@ -74,8 +74,9 @@ export function demoProvider(vault: Vault): ContactsProvider {
                     contentType: "TEXT_PLAIN",
                   },
                 ],
-                memberships:
-                  i === 0
+                memberships: [
+                  { contactGroupMembership: { contactGroupResourceName: "contactGroups/family" } },
+                  ...(i === 0
                     ? [
                         {
                           contactGroupMembership: {
@@ -83,7 +84,8 @@ export function demoProvider(vault: Vault): ContactsProvider {
                           },
                         },
                       ]
-                    : [],
+                    : []),
+                ],
               },
             ]
           : [],
@@ -99,8 +101,52 @@ export function demoProvider(vault: Vault): ContactsProvider {
       );
     return p;
   }
+  const labels = new Map<string, ContactLabel[]>(vault.accounts.map(({ id }) => [id, [
+    { accountId: id, resourceName: "contactGroups/family", name: "Familie" },
+    { accountId: id, resourceName: "contactGroups/empty", name: "Ohne Mitglieder" },
+  ]]));
   return {
+    transfer: {
+      read: async (id, resource) => {
+        const p = data.get(id)?.find((p) => p.resourceName === resource);
+        if (!p) throw new ApiError(404, "Kontakt nicht gefunden.");
+        return structuredClone(p);
+      },
+      create: async (id, values) => {
+        const p: Person = { ...structuredClone(values), resourceName: `people/${crypto.randomUUID()}`, metadata: { sources: [{ type: "CONTACT", etag: crypto.randomUUID() }] } };
+        if (p.names) p.names = p.names.map((n) => ({ ...n, displayName: [n.givenName, n.familyName].filter(Boolean).join(" ") }));
+        data.set(id, [...(data.get(id) || []), p]); return structuredClone(p);
+      },
+      find: async (id, operation) => structuredClone((data.get(id) || []).filter((p) => (p.clientData as { key?: string; value?: string }[] | undefined)?.some((v) => v.key === "contavie.move" && v.value === operation))),
+      photo: async (id, resource, url) => {
+        const p = data.get(id)!.find((p) => p.resourceName === resource)!;
+        p.photos = [{ url, default: false }];
+        p.metadata = { sources: [{ type: "CONTACT", etag: crypto.randomUUID() }] };
+      },
+    },
     list: async (id) => structuredClone(data.get(id) || []),
+    listLabels: async (id) => structuredClone(labels.get(id) || []),
+    createLabel: async (id, name) => {
+      if (labels.get(id)?.some((l) => l.name === name)) throw new ApiError(409, "Ein Label mit diesem Namen existiert bereits in diesem Konto.");
+      const label = { accountId: id, resourceName: `contactGroups/${crypto.randomUUID()}`, name };
+      labels.set(id, [...(labels.get(id) || []), label]);
+      return structuredClone(label);
+    },
+    deleteEmptyLabel: async (id, resource) => {
+      if (!labels.get(id)?.some((l) => l.resourceName === resource)) throw new ApiError(404, "Label nicht gefunden.");
+      if (data.get(id)?.some((p) => p.memberships?.some((m) => m.contactGroupMembership?.contactGroupResourceName === resource)))
+        throw new ApiError(409, "Das Label enthält inzwischen Kontakte und wurde nicht gelöscht. Bitte aktualisieren.");
+      labels.set(id, labels.get(id)!.filter((l) => l.resourceName !== resource));
+    },
+    setLabel: async (id, resource, labelResource, assigned, etag) => {
+      const p = find(id, resource, etag);
+      if (!labels.get(id)?.some((l) => l.resourceName === labelResource)) throw new ApiError(404, "Label nicht gefunden.");
+      const memberships = (p.memberships || []).filter((m) => m.contactGroupMembership?.contactGroupResourceName !== labelResource);
+      if (assigned) memberships.push({ contactGroupMembership: { contactGroupResourceName: labelResource } });
+      p.memberships = memberships;
+      p.metadata = { sources: [{ type: "CONTACT", etag: crypto.randomUUID() }] };
+      return structuredClone(p);
+    },
     create: async (id, changes) => {
       const p: Person = {
         ...changes,

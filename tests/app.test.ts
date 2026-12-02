@@ -193,7 +193,21 @@ test("authenticated API isolates accounts and enforces CSRF, validation, callbac
     tokens: { refresh_token: "private" },
   }));
   const writes: string[] = [];
+  const labelWrites: unknown[] = [];
   const provider: ContactsProvider = {
+    createLabel: async (id, name) => {
+      if (name === "Existing") throw new ApiError(409, "Label existiert bereits.");
+      labelWrites.push({ accountId: id, name });
+      return { accountId: id, resourceName: "contactGroups/new", name };
+    },
+    setLabel: async (id, resource, labelResource, assigned, etag) => {
+      labelWrites.push({ accountId: id, resource, labelResource, assigned, etag });
+      return { resourceName: resource, metadata: { sources: [{ type: "CONTACT", etag: "v2" }] }, memberships: assigned ? [{ contactGroupMembership: { contactGroupResourceName: labelResource } }] : [] };
+    },
+    listLabels: async (id) => {
+      if (id === "b") throw new Error("private label error");
+      return [{ accountId: id, resourceName: "contactGroups/shared", name: "Family" }];
+    },
     list: async (id) => {
       if (id === "b") throw new Error("secret=should-never-leak");
       return [
@@ -244,6 +258,7 @@ test("authenticated API isolates accounts and enforces CSRF, validation, callbac
   }
   try {
     assert.equal((await call("/api/accounts")).status, 401);
+    assert.equal((await call("/api/labels")).status, 401);
     assert.equal((await call("/healthz")).status, 200);
     assert.equal(
       (await call("/api/login", "POST", { password: "wrong" })).status,
@@ -305,6 +320,36 @@ test("authenticated API isolates accounts and enforces CSRF, validation, callbac
     assert.equal(created.status, 201);
     assert.equal((await created.json()).accountId, "b");
     assert.deepEqual(writes, ["b"]);
+    const labels = await (await call("/api/labels")).json();
+    assert.equal(labels.labels.length, 1);
+    assert.equal(labels.labels[0].accountId, "a");
+    assert.equal(labels.failures[0].accountId, "b");
+    assert.ok(!JSON.stringify(labels).includes("private label error"));
+    assert.equal((await call("/api/accounts/a/labels", "POST", { name: "Test" }, { "X-CSRF-Token": "wrong" })).status, 403);
+    assert.equal((await call("/api/accounts/a/labels", "POST", { name: "Test" }, { Origin: "https://evil.example" })).status, 403);
+    assert.equal((await call("/api/accounts/missing/labels", "POST", { name: "Test" })).status, 404);
+    for (const body of [{ name: "   " }, { name: "x".repeat(201) }, { name: "Test", accountId: "b" }])
+      assert.equal((await call("/api/accounts/a/labels", "POST", body)).status, 400);
+    const madeLabel = await call("/api/accounts/b/labels", "POST", { name: "  New Label  " });
+    assert.equal(madeLabel.status, 201);
+    assert.deepEqual(await madeLabel.json(), { accountId: "b", resourceName: "contactGroups/new", name: "New Label" });
+    assert.equal((await call("/api/accounts/a/labels", "POST", { name: "Existing" })).status, 409);
+    const memberPath = "/api/accounts/a/contacts/same/labels/new";
+    const memberBody = { assigned: true, etag: "v1" };
+    assert.equal((await call(memberPath, "POST", memberBody, { "X-CSRF-Token": "wrong" })).status, 403);
+    assert.equal((await call(memberPath, "POST", { ...memberBody, assigned: "true" })).status, 400);
+    assert.equal((await call(memberPath, "POST", { assigned: true })).status, 400);
+    assert.equal((await call("/api/accounts/missing/contacts/same/labels/new", "POST", memberBody)).status, 404);
+    assert.equal((await call("/api/accounts/a/contacts/same/labels/%2E%2E%2Fstarred", "POST", memberBody)).status, 400);
+    const assigned = await call(memberPath, "POST", memberBody);
+    assert.equal(assigned.status, 200);
+    assert.equal((await assigned.json()).accountId, "a");
+    assert.equal((await call(memberPath, "POST", { assigned: false, etag: "v2" })).status, 200);
+    assert.deepEqual(labelWrites, [
+      { accountId: "b", name: "New Label" },
+      { accountId: "a", resource: "people/same", labelResource: "contactGroups/new", assigned: true, etag: "v1" },
+      { accountId: "a", resource: "people/same", labelResource: "contactGroups/new", assigned: false, etag: "v2" },
+    ]);
     const contacts = await (await call("/api/contacts")).json();
     assert.equal(contacts.contacts.length, 1);
     assert.equal(contacts.contacts[0].accountId, "a");
@@ -494,4 +539,99 @@ test("OAuth connects multiple accounts, reconnects by Google subject, and reject
     await new Promise<void>((r) => server.close(() => r()));
     rmSync(dir, { recursive: true });
   }
+});
+
+test("Google labels paginate per account, omit system/deleted groups and keep equal resource IDs separate", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "contacts-labels-"));
+  const vault = new Vault(dir, randomBytes(32));
+  vault.accounts = ["a", "b"].map((id) => ({ id, name: id, email: `${id}@example.com`, color: "#123456", tokens: { access_token: id } }));
+  const seen: string[] = [];
+  t.mock.method(OAuth2Client.prototype, "request", async function(this: OAuth2Client, options: Record<string, any>) {
+    assert.equal(options.url, "https://people.googleapis.com/v1/contactGroups");
+    assert.equal(options.method, undefined, "labels only use GET");
+    seen.push(`${this.credentials.access_token}:${options.params.pageToken || "first"}`);
+    return { data: options.params.pageToken ? { contactGroups: [
+      { resourceName: "contactGroups/empty", name: "Empty", groupType: "USER_CONTACT_GROUP" },
+    ] } : { contactGroups: [
+      { resourceName: "contactGroups/shared", name: "Family", groupType: "USER_CONTACT_GROUP" },
+      { resourceName: "contactGroups/starred", name: "Starred", groupType: "SYSTEM_CONTACT_GROUP" },
+      { resourceName: "contactGroups/deleted", name: "Deleted", groupType: "USER_CONTACT_GROUP", metadata: { deleted: true } },
+    ], nextPageToken: "next" } };
+  });
+  try {
+    const provider = new GoogleProvider(vault, "id", "secret", "https://example.com/callback");
+    const [a, b] = await Promise.all([provider.listLabels("a"), provider.listLabels("b")]);
+    assert.deepEqual(a.map((l) => l.name), ["Empty", "Family"]);
+    assert.deepEqual(b.map((l) => l.name), ["Empty", "Family"]);
+    assert.deepEqual(seen.sort(), ["a:first", "a:next", "b:first", "b:next"]);
+    const { hasLabel, labelKey } = await import("../shared/types.ts");
+    const contact = { accountId: "a", person: { resourceName: "people/1", memberships: [{ contactGroupMembership: { contactGroupResourceName: "contactGroups/shared" } }] } };
+    assert(hasLabel(contact, a[1]));
+    assert(!hasLabel(contact, b[1]));
+    assert.notEqual(labelKey(a[1]), labelKey(b[1]));
+    assert(!hasLabel({ accountId: "a", person: { resourceName: "people/no-label" } }, a[1]));
+  } finally { rmSync(dir, { recursive: true }); }
+});
+
+test("Google label creation and single membership deltas preserve other fields, reject stale/system groups and honor partial failures", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "contacts-label-write-")), vault = new Vault(dir, randomBytes(32));
+  vault.accounts = ["a", "b"].map((id) => ({ id, name: id, email: `${id}@example.com`, color: "#123456", tokens: { access_token: id } }));
+  const people = new Map<string, Person>(["a", "b"].map((id) => [id, {
+    resourceName: "people/same", metadata: { sources: [{ type: "CONTACT", etag: "v1" }] },
+    names: [{ givenName: id }], userDefined: [{ key: "keep", value: "unchanged" }],
+    memberships: ["contactGroups/starred", "contactGroups/other"].map((contactGroupResourceName) => ({ contactGroupMembership: { contactGroupResourceName } })),
+  }]));
+  const writes: { account: string; url: string; data: any }[] = [];
+  let failure: "" | "missing" | "last" = "", counter = 1;
+  t.mock.method(OAuth2Client.prototype, "request", async function(this: OAuth2Client, options: Record<string, any>) {
+    const id = this.credentials.access_token!;
+    assert.ok(id === "a" || id === "b");
+    if (options.url.endsWith("/contactGroups") && options.method === "POST") {
+      if (options.data.contactGroup.name === "Existing") throw { response: { status: 409 } };
+      writes.push({ account: id, url: options.url, data: options.data });
+      return { data: { resourceName: "contactGroups/shared", name: options.data.contactGroup.name } };
+    }
+    if (options.url.endsWith("/members:modify")) {
+      assert.equal(options.method, "POST");
+      writes.push({ account: id, url: options.url, data: options.data });
+      if (failure === "missing") return { data: { notFoundResourceNames: ["people/same"] } };
+      if (failure === "last") return { data: { canNotRemoveLastContactGroupResourceNames: ["people/same"] } };
+      const person = people.get(id)!;
+      const resource = "contactGroups/shared";
+      person.memberships = person.memberships!.filter((m) => m.contactGroupMembership?.contactGroupResourceName !== resource);
+      if (options.data.resourceNamesToAdd) person.memberships.push({ contactGroupMembership: { contactGroupResourceName: resource } });
+      person.metadata = { sources: [{ type: "CONTACT", etag: `v${++counter}` }] };
+      return { data: {} };
+    }
+    if (options.url.includes("/contactGroups/")) return { data: { groupType: options.url.endsWith("/starred") ? "SYSTEM_CONTACT_GROUP" : "USER_CONTACT_GROUP" } };
+    assert.equal(options.method, undefined, "no contact PATCH or DELETE for labels");
+    assert.ok(options.params.personFields.includes("memberships"));
+    return { data: structuredClone(people.get(id)) };
+  });
+  try {
+    const provider = new GoogleProvider(vault, "id", "secret", "https://example.com/callback");
+    assert.deepEqual(await provider.createLabel("b", "Friends"), { accountId: "b", resourceName: "contactGroups/shared", name: "Friends" });
+    await assert.rejects(provider.createLabel("a", "Existing"), (e: unknown) => e instanceof ApiError && e.status === 409);
+    const added = await provider.setLabel("a", "people/same", "contactGroups/shared", true, "v1");
+    assert.equal(added.memberships!.length, 3);
+    assert.deepEqual(added.userDefined, [{ key: "keep", value: "unchanged" }]);
+    assert.equal(people.get("b")!.memberships!.length, 2);
+    assert.deepEqual(writes[1].data, { resourceNamesToAdd: ["people/same"] });
+    await provider.setLabel("a", "people/same", "contactGroups/shared", true, "v2");
+    assert.equal(writes.length, 2, "idempotent assignment does not write");
+    const removed = await provider.setLabel("a", "people/same", "contactGroups/shared", false, "v2");
+    assert.deepEqual(removed.memberships!.map((m) => m.contactGroupMembership!.contactGroupResourceName), ["contactGroups/starred", "contactGroups/other"]);
+    assert.deepEqual(writes[2].data, { resourceNamesToRemove: ["people/same"] });
+    assert.deepEqual(removed.userDefined, added.userDefined);
+    await assert.rejects(provider.setLabel("a", "people/same", "contactGroups/shared", true, "stale"), (e: unknown) => e instanceof ApiError && e.status === 409);
+    await assert.rejects(provider.setLabel("a", "people/same", "contactGroups/starred", false, "v3"), (e: unknown) => e instanceof ApiError && e.status === 400);
+    assert.equal(writes.length, 3, "no writes for stale contacts or system groups");
+    failure = "missing";
+    await assert.rejects(provider.setLabel("b", "people/same", "contactGroups/shared", true, "v1"), (e: unknown) => e instanceof ApiError && e.status === 404);
+    failure = "";
+    await provider.setLabel("b", "people/same", "contactGroups/shared", true, "v1");
+    failure = "last";
+    await assert.rejects(provider.setLabel("b", "people/same", "contactGroups/shared", false, "v4"), (e: unknown) => e instanceof ApiError && e.status === 409);
+    assert.equal(writes.at(-1)!.account, "b");
+  } finally { rmSync(dir, { recursive: true }); }
 });

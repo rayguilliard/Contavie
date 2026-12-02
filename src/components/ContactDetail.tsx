@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  ArrowRightLeft,
   Pencil,
   Mail,
   Phone,
@@ -9,10 +10,11 @@ import {
   ExternalLink,
   Trash2,
   ContactRound,
+  Tag,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import type { Account, Contact } from "../../shared/types";
-import { displayName } from "../../shared/types";
+import type { Account, Contact, ContactLabel } from "../../shared/types";
+import { displayName, hasLabel, labelKey } from "../../shared/types";
 import { AccountLabel, Avatar } from "./Primitives";
 function Row({
   icon,
@@ -58,14 +60,26 @@ function birthdayText(date?: { day?: number; month?: number; year?: number }) {
 export function ContactDetail({
   contact,
   account,
+  labels,
+  manageLabels,
+  removeLabels,
+  labelsBusy,
   edit,
+  move,
+  canMove,
   remove,
   back,
   connect,
 }: {
   contact?: Contact;
   account?: Account;
+  labels: ContactLabel[];
+  manageLabels: () => void;
+  removeLabels: () => void;
+  labelsBusy: boolean;
   edit: () => void;
+  move: () => void;
+  canMove: boolean;
   remove: () => void;
   back: () => void;
   connect: () => void;
@@ -85,13 +99,17 @@ export function ContactDetail({
       </section>
     );
   const p = contact.person,
-    org = p.organizations?.[0];
+    org = p.organizations?.[0],
+    contactLabels = labels.filter((label) => hasLabel(contact, label));
   return (
     <section className="detail-pane">
       <div className="detail-toolbar">
         <button className="secondary mobile-back" onClick={back}>
           <ArrowLeft size={18} />
           Zurück
+        </button>
+        <button className="secondary" onClick={move} disabled={!canMove} title={canMove ? "In anderes Google-Konto verschieben" : "Verbinde ein weiteres Google-Konto"}>
+          <ArrowRightLeft size={18} />Verschieben
         </button>
         <button className="primary" onClick={edit}>
           <Pencil size={19} />
@@ -112,6 +130,13 @@ export function ContactDetail({
           </div>
         </div>
         <div className="detail-fields">
+          <Row icon={<Tag />} label="Labels">
+            <div className="contact-labels">{contactLabels.length ? contactLabels.map((label) => (
+              <span className="contact-label-chip" key={labelKey(label)}>{label.name}</span>
+            )) : <span className="muted">Keine Labels</span>}</div>
+            <button className="text-button manage-labels" onClick={manageLabels} disabled={labelsBusy}><Tag size={16} />Labels verwalten</button>
+            <button className="text-button manage-labels" onClick={removeLabels} disabled={labelsBusy || !contactLabels.length}><Tag size={16} />Label vom Kontakt entfernen</button>
+          </Row>
           {p.emailAddresses?.length ? (
             <Row icon={<Mail />} label="E-Mail">
               {p.emailAddresses.map((v, i) => (
