@@ -2,6 +2,8 @@
 
 [Zur Projektübersicht](../README.md) · [Installation und Betrieb](installation.md)
 
+- [Geburtstagskalender](#geburtstagskalender)
+- [Kontaktfotos](#kontaktfotos)
 - [Google-Labels verwalten](#google-labels-verwalten)
 - [Kontakte in ein anderes Konto verschieben](#kontakte-in-ein-anderes-konto-verschieben)
 - [Mehrfachauswahl und ganze Labels verschieben](#mehrfachauswahl-und-ganze-labels-verschieben)
@@ -10,6 +12,7 @@
 - [Leere Labels löschen](#leere-labels-löschen)
 - [Deaktivierte Sammelaktionen](#deaktivierte-sammelaktionen)
 - [Kontakte ohne Label](#kontakte-ohne-label)
+- [Meldungen und gespeicherte Ergebnisse](#meldungen-und-gespeicherte-ergebnisse)
 
 ## Google-Labels verwalten
 
@@ -86,3 +89,28 @@ Der Fortschritt wird auch bei pausierten Vorgängen erneut gelesen, damit Änder
 Links unter **Labels → Ohne Label** zeigt Contavie Kontakte ohne benutzerdefiniertes Google-Label. Google-Systemgruppen wie „myContacts“ und „starred“ zählen nicht als eigenes Label; ein Kontakt kann deshalb Favorit und zugleich ohne Label sein. Der Zähler und die Treffer gelten für das gewählte Konto beziehungsweise alle verbundenen Konten. Die Suche schränkt die Treffer zusätzlich ein; der Zähler zeigt weiterhin den Gesamtbestand im gewählten Kontobereich.
 
 Die Auswahl ist ein virtueller Filter und legt bei Google kein Label an. Konto und Gruppenressource werden getrennt berücksichtigt; ein gleichnamiges echtes Google-Label „Ohne Label“ bleibt unabhängig. Bei unvollständigem Kontakt-/Labelabruf wird kein vermeintlich vollständiger Ohne-Label-Bestand angezeigt. Aktualisieren und der Wechsel zu einem anderen einzelnen Konto erhalten den Filter; „Alle Kontakte“ hebt ihn auf. Über die vorhandene Mehrfachauswahl können Treffer Labels erhalten oder verschoben werden. Nach einer Zuweisung verschwinden sie aus diesem Filter; **Ganzes Label verschieben** wird für den virtuellen Filter nicht angeboten.
+
+
+## Meldungen und gespeicherte Ergebnisse
+
+Erfolgsbestätigungen verschwinden nach fünf Sekunden. Dasselbe Ereignis startet auch bei identischem Meldungstext erneut volle fünf Sekunden. Solange Du mit der Maus über der Meldung bist oder eine Schaltfläche darin per Tastatur fokussierst, bleibt sie stehen; anschließend beginnt die Lesezeit erneut. Über das Kreuz kann sie sofort geschlossen werden.
+
+Abgeschlossene oder abgebrochene Sammelverschiebungen lösen nur beim neuen Statuswechsel eine kurze Abschlussmeldung aus. Bereits bekannte Ergebnisse werden beim Laden der Seite nicht erneut als Banner eingeblendet. Unter **Einstellungen → Sammelverschiebungen** sind die gespeicherten Fortschritte und Ergebnisse weiterhin erreichbar. Laufende und pausierte Vorgänge sowie Fehler und notwendige Einrichtungshinweise bleiben sichtbar. Fehlgeschlagene Google-Anmeldungen und unvollständige Sammelzuweisungen werden ebenfalls nicht automatisch ausgeblendet.
+
+
+## Kontaktfotos
+
+Vorhandene persönliche Google-Kontaktfotos erscheinen in Liste und Detailansicht. Fehlende oder nicht ladbare Fotos fallen auf die bisherigen Emoji-festen Initialen zurück. Die Liste lädt Fotos erst in Bildschirmnähe. Bilder werden über eine angemeldete Contavie-Route vom Server geladen; der Browser ruft keine fremden Fotoadressen direkt auf. Google-Standardbilder und fremde Profilquellen werden nicht als eigenes bearbeitbares Kontaktfoto behandelt.
+
+**Foto hinzufügen / Foto ändern** öffnet die Vorschau des gewählten Kontakts und zeigt dessen Google-Konto. JPEG, PNG oder WebP bis 10 MiB auswählen. Der Browser richtet das Bild aus, erstellt einen mittigen quadratischen Ausschnitt mit höchstens 1024 Pixeln und speichert eine JPEG-Vorschau ohne ursprüngliche Dateimetadaten. Erst **Bei Google speichern** überträgt diese Vorschau. **Foto entfernen** benötigt eine zusätzliche Bestätigung und ändert ausschließlich das Foto im angegebenen Konto. Google synchronisiert die Änderung mit verbundenen Geräten; ein konkreter iPhone-Test ist separat erforderlich.
+
+Schreibzugriffe prüfen die aktuelle Kontaktversion und laufen in der bestehenden Kontowarteschlange. Veraltete Versionen werden abgewiesen; Namen, Telefonnummern, Notizen und Labels werden nicht ersetzt. Googles Foto-Endpunkte bieten keine atomare ETag-Bedingung; eine externe Änderung zwischen Prüfung und Schreiben bleibt möglich. Bei unterbrochener oder unbestätigter Antwort schließen und aktualisieren. Nur die Foto-Route nimmt größere JSON-Eingaben an; serverseitig maximal 2 MiB JPEG/PNG. Lesende Bildantworten sind privat und nicht dauerhaft cachebar. Bilder werden nicht zusätzlich im Daten-Volume gespeichert. Die bestehende Google-Kontaktberechtigung reicht aus.
+
+
+## Geburtstagskalender
+
+**Geburtstage** im Navigator öffnet einen Kalender aus den bereits geladenen Google-Kontakten. Die Monatsansicht bietet vor/zurück und **Heute**. Ein Tag filtert die Liste darunter; **Ganzer Monat** zeigt wieder alle Geburtstage des Monats. Auf kleinen Bildschirmen stehen Anzahl und Tagesauswahl im Raster, die vollständigen Namen darunter. Ein Klick auf einen Namen öffnet den richtigen Kontakt samt Ursprungskonto zur Bearbeitung.
+
+**Nächste Geburtstage** sortiert unabhängig vom sichtbaren Monat ab heute, einschließlich Jahreswechsel. Die Kontoauswahl und Suche gelten für beide Bereiche. Kontofarbe und Kontoname zeigen die Herkunft; gleiche Kontakte in verschiedenen Konten bleiben getrennte Einträge. Monatsansicht und Alter berücksichtigen das gewählte Kalenderjahr. Ohne Geburtsjahr erscheint kein erfundenes Alter. Geburtstage am 29. Februar werden in Jahren ohne Schalttag am 28. Februar angezeigt und entsprechend gekennzeichnet. Die Berechnung verwendet Europe/Berlin; die Ansicht aktualisiert das heutige Datum auch nach Mitternacht.
+
+Nur vollständige, gültige Tag-/Monatsangaben werden eingeordnet; reine Texte und unvollständige Angaben werden mit einem Hinweis gezählt. Bei Abruffehlern ist der Kalender ausdrücklich als unvollständig markiert. **Geburtstage aktualisieren** liest die bestehenden Kontaktdaten erneut. Der Kalender benötigt keine weitere Google-Freigabe, erzeugt keine Google-Kalendertermine und verändert keine Geburtstagsdaten.

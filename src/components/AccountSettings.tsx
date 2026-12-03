@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Plus, Unplug } from "lucide-react";
-import type { Account } from "../../shared/types";
+import type { Account, BatchMove } from "../../shared/types";
 import { api } from "../api";
 import { Dialog, Dot, ErrorMessage } from "./Primitives";
 function AccountItem({
@@ -107,6 +107,8 @@ function AccountItem({
 }
 export function AccountSettings({
   accounts,
+  batches,
+  openBatch,
   close,
   changed,
   removed,
@@ -115,6 +117,8 @@ export function AccountSettings({
   demo,
 }: {
   accounts: Account[];
+  batches: BatchMove[];
+  openBatch: (id: string) => void;
   close: () => void;
   changed: (a: Account[]) => void;
   removed: (id: string) => void;
@@ -147,6 +151,14 @@ export function AccountSettings({
           removed={removed}
         />
       ))}
+      {batches.length ? <section aria-label="Sammelverschiebungen">
+        <h3>Sammelverschiebungen</h3>
+        <p className="muted">Gespeicherte Fortschritte und Ergebnisse bleiben hier erreichbar.</p>
+        {batches.slice().reverse().map((batch) => <div className="settings-account" key={batch.id}>
+          <p><strong>{new Date(batch.createdAt).toLocaleString("de-DE")}</strong><br />{batch.items.filter((i) => i.status === "moved").length} / {batch.items.length} Kontakte · {batch.status === "done" ? "abgeschlossen" : batch.status === "cancelled" ? "Rest abgebrochen" : batch.status === "paused" ? "pausiert" : "läuft"}<br /><span className="muted">Ziel: {accounts.find((a) => a.id === batch.targetAccountId)?.email || "Nicht mehr verbundenes Konto"}</span></p>
+          <button className="secondary" onClick={() => openBatch(batch.id)}>{batch.status === "running" || batch.status === "paused" ? "Fortschritt öffnen" : "Ergebnis ansehen"}</button>
+        </div>)}
+      </section> : null}
       <button className="primary" onClick={connect}>
         <Plus size={18} />
         Google-Konto verbinden

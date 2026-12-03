@@ -16,6 +16,7 @@ import {
   randomToken,
 } from "./security.ts";
 import { GoogleProvider, type ContactsProvider } from "./provider.ts";
+import { decodePhotoUpload } from "./photos.ts";
 import { updateBulkLabel } from "./bulk-labels.ts";
 import { BatchMover, BatchStore } from "./batches.ts";
 import { ContactMover, MoveJournal } from "./moves.ts";
@@ -196,6 +197,7 @@ export function createApp(
     }),
   );
   app.get("/healthz", (_req, res) => res.json({ status: "ok" }));
+  app.use("/api/accounts/:id/contacts/:contactId/photo", express.json({ limit: "3mb" }));
   app.use(express.json({ limit: "256kb" }));
   app.use((req, res, next) => {
     if (req.path.startsWith("/api/") || req.path.startsWith("/oauth/"))
@@ -509,6 +511,34 @@ export function createApp(
       return mover.move(id, `people/${contact}`, body.targetAccountId, body.etag);
     });
     res.json(result);
+  });
+  app.get("/api/accounts/:id/contacts/:contactId/photo", async (req, res) => {
+    const id = resourceId.parse(req.params.id), contact = resourceId.parse(req.params.contactId);
+    if (!vault.get(id)) throw new ApiError(404, "Konto nicht gefunden.");
+    if (!provider.readPhoto) throw new ApiError(503, "Kontaktfotos sind derzeit nicht verfügbar.");
+    const photo = await provider.readPhoto(id, `people/${contact}`);
+    res.set({ "Content-Type": photo.contentType, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" }).send(photo.bytes);
+  });
+  app.put("/api/accounts/:id/contacts/:contactId/photo", async (req, res) => {
+    const id = resourceId.parse(req.params.id), contact = resourceId.parse(req.params.contactId);
+    const body = z.object({ etag: z.string().min(1).max(1000), photoBytes: z.string().min(1).max(2796204) }).strict().parse(req.body);
+    const bytes = decodePhotoUpload(body.photoBytes);
+    const person = await queue.run(id, async () => {
+      if (!vault.get(id)) throw new ApiError(404, "Konto nicht gefunden.");
+      if (!provider.updatePhoto) throw new ApiError(503, "Fotobearbeitung ist derzeit nicht verfügbar.");
+      return provider.updatePhoto(id, `people/${contact}`, body.etag, bytes);
+    });
+    res.json({ accountId: id, person });
+  });
+  app.delete("/api/accounts/:id/contacts/:contactId/photo", async (req, res) => {
+    const id = resourceId.parse(req.params.id), contact = resourceId.parse(req.params.contactId);
+    const body = z.object({ etag: z.string().min(1).max(1000), confirmed: z.literal(true) }).strict().parse(req.body);
+    const person = await queue.run(id, async () => {
+      if (!vault.get(id)) throw new ApiError(404, "Konto nicht gefunden.");
+      if (!provider.updatePhoto) throw new ApiError(503, "Fotobearbeitung ist derzeit nicht verfügbar.");
+      return provider.updatePhoto(id, `people/${contact}`, body.etag, null);
+    });
+    res.json({ accountId: id, person });
   });
   app.patch("/api/accounts/:id/contacts/:contactId", async (req, res) => {
     const id = resourceId.parse(req.params.id),

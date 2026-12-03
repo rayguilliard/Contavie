@@ -1,7 +1,7 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ContactRound, X } from "lucide-react";
 import type { Account, Person } from "../../shared/types";
-import { displayName } from "../../shared/types";
+import { contactPhotoSrc, displayName } from "../../shared/types";
 export function Brand() {
   return (
     <div className="brand">
@@ -37,19 +37,24 @@ export function avatarInitials(name: string) {
 export function Avatar({
   person,
   large = false,
+  accountId,
 }: {
   person: Person;
   large?: boolean;
+  accountId?: string;
 }) {
   const name = displayName(person);
   const initials = avatarInitials(name);
+  const src = accountId ? contactPhotoSrc({ accountId, person }) : "";
+  const [failedSource, setFailedSource] = useState("");
+  const showPhoto = !!src && src !== failedSource;
   const palette = ["sage", "lavender", "peach", "blue", "rose"];
   return (
     <span
       aria-hidden="true"
-      className={`avatar ${large ? "large" : ""} ${palette[(name.charCodeAt(0) || 0) % palette.length]}`}
+      className={`avatar ${large ? "large" : ""} ${palette[(name.charCodeAt(0) || 0) % palette.length]} ${showPhoto ? "has-photo" : ""}`}
     >
-      {initials || <ContactRound size={large ? 36 : 20} />}
+      {showPhoto ? <img src={src} alt="" loading={large ? "eager" : "lazy"} decoding="async" referrerPolicy="no-referrer" onError={() => setFailedSource(src)} /> : initials || <ContactRound size={large ? 36 : 20} />}
     </span>
   );
 }

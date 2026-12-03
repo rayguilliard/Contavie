@@ -124,6 +124,20 @@ export function demoProvider(vault: Vault): ContactsProvider {
         p.metadata = { sources: [{ type: "CONTACT", etag: crypto.randomUUID() }] };
       },
     },
+    readPhoto: async (id, resource) => {
+      const person = data.get(id)?.find((p) => p.resourceName === resource);
+      if (!person) throw new ApiError(404, "Kontakt nicht gefunden.");
+      const url = person.photos?.find((p) => !p.default)?.url;
+      const match = url?.match(/^data:(image\/(?:jpeg|png));base64,(.+)$/);
+      if (!match) throw new ApiError(404, "Kein Kontaktfoto vorhanden.");
+      return { bytes: Buffer.from(match[2], "base64"), contentType: match[1] };
+    },
+    updatePhoto: async (id, resource, etag, bytes) => {
+      const person = find(id, resource, etag);
+      person.photos = bytes ? [{ url: `data:${bytes[0] === 137 ? "image/png" : "image/jpeg"};base64,${bytes.toString("base64")}`, default: false, metadata: { source: { type: "CONTACT" } } }] : [];
+      person.metadata = { sources: [{ type: "CONTACT", etag: crypto.randomUUID() }] };
+      return structuredClone(person);
+    },
     list: async (id) => structuredClone(data.get(id) || []),
     listLabels: async (id) => structuredClone(labels.get(id) || []),
     createLabel: async (id, name) => {

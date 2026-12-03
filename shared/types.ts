@@ -51,7 +51,7 @@ export interface Person {
   memberships?: {
     contactGroupMembership?: { contactGroupResourceName?: string };
   }[];
-  photos?: { url?: string; default?: boolean }[];
+  photos?: { url?: string; default?: boolean; metadata?: { source?: { type?: string }; primary?: boolean } }[];
   [key: string]: unknown;
 }
 export interface Account {
@@ -160,3 +160,17 @@ export function groupLabels(labels: ContactLabel[], accountId = ""): LabelView[]
   return [...groups.values()].sort((a,b) => a.name.localeCompare(b.name, "de"));
 }
 export function hasLabelView(contact: Contact, view: LabelView) { return view.labels.some((label) => hasLabel(contact, label)); }
+
+
+export function contactPhoto(person: Person) {
+  const available = person.photos?.filter((p) => !p.default && !!p.url);
+  return available?.find((p) => p.metadata?.source?.type === "CONTACT") || available?.find((p) => !p.metadata?.source?.type);
+}
+export function contactPhotoSrc(contact: Contact) {
+  const photo = contactPhoto(contact.person);
+  if (!photo?.url) return "";
+  // Only a cache revision, never an authorization token or an external image URL.
+  let hash = 2166136261;
+  for (const c of photo.url + version(contact.person)) hash = Math.imul(hash ^ c.charCodeAt(0), 16777619);
+  return `/api/accounts/${encodeURIComponent(contact.accountId)}/contacts/${encodeURIComponent(contact.person.resourceName.slice(7))}/photo?v=${(hash >>> 0).toString(16)}`;
+}

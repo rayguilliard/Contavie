@@ -1,4 +1,5 @@
 import {
+  Camera,
   ArrowLeft,
   ArrowRightLeft,
   Pencil,
@@ -14,7 +15,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Account, Contact, ContactLabel } from "../../shared/types";
-import { displayName, hasLabel, labelKey } from "../../shared/types";
+import { contactPhoto, displayName, hasLabel, labelKey } from "../../shared/types";
 import { AccountLabel, Avatar } from "./Primitives";
 function Row({
   icon,
@@ -62,6 +63,7 @@ export function ContactDetail({
   account,
   labels,
   manageLabels,
+  managePhoto,
   removeLabels,
   labelsBusy,
   edit,
@@ -75,6 +77,7 @@ export function ContactDetail({
   account?: Account;
   labels: ContactLabel[];
   manageLabels: () => void;
+  managePhoto: () => void;
   removeLabels: () => void;
   labelsBusy: boolean;
   edit: () => void;
@@ -118,7 +121,7 @@ export function ContactDetail({
       </div>
       <div className="detail-scroll">
         <div className="person-hero">
-          <Avatar person={p} large />
+          <Avatar person={p} accountId={contact.accountId} large />
           <div>
             <h2>{displayName(p)}</h2>
             {org ? (
@@ -127,6 +130,7 @@ export function ContactDetail({
               </p>
             ) : null}
             <AccountLabel account={account} />
+            <button className="text-button photo-action" onClick={managePhoto} disabled={labelsBusy}><Camera size={16} />{contactPhoto(p) ? "Foto ändern" : "Foto hinzufügen"}</button>
           </div>
         </div>
         <div className="detail-fields">

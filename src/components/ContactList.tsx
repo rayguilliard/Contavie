@@ -104,7 +104,7 @@ export function ContactList({
                 onClick={() => select(c)}
                 aria-pressed={selected === contactKey(c)}
               >
-                <Avatar person={c.person} />
+                <Avatar person={c.person} accountId={c.accountId} />
                 <span className="person-summary">
                   <strong>{displayName(c.person)}</strong>
                   <span>

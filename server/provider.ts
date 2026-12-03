@@ -1,8 +1,10 @@
 import { OAuth2Client } from "google-auth-library";
 import { transferFields, type TransferData, markerKey } from "./transfer-data.ts";
+import { fetchContactPhoto, type PhotoBytes } from "./photos.ts";
 import { ApiError } from "./security.ts";
 import type { Vault } from "./vault.ts";
 import {
+  contactPhoto,
   editableFields,
   version,
   type Changes,
@@ -19,6 +21,8 @@ export interface ContactTransferProvider {
   photo(accountId: string, resource: string, url: string): Promise<void>;
 }
 export interface ContactsProvider {
+  readPhoto?(accountId: string, resource: string): Promise<PhotoBytes>;
+  updatePhoto?(accountId: string, resource: string, etag: string, bytes: Buffer | null): Promise<Person>;
   deleteEmptyLabel?(accountId: string, labelResource: string): Promise<void>;
   removeLabelMembers?(accountId: string, labelResource: string, resources: string[]): Promise<{ missing: string[]; protected: string[] }>;
   addLabelMembers?(accountId: string, labelResource: string, resources: string[]): Promise<string[]>;
@@ -56,6 +60,49 @@ export function cleanChanges(changes: Changes): Changes {
   return copy;
 }
 export class GoogleProvider implements ContactsProvider {
+  private photoSources = new Map<string, { url: string; until: number }>();
+  private photoRequests = new Map<string, Promise<PhotoBytes>>();
+  private rememberPhoto(id: string, person: Person) {
+    const key = `${id}:${person.resourceName}`, url = contactPhoto(person)?.url;
+    if (url) {
+      this.photoSources.delete(key);
+      this.photoSources.set(key, { url, until: Date.now() + 5 * 60_000 });
+      if (this.photoSources.size > 5000) this.photoSources.delete(this.photoSources.keys().next().value!);
+    } else this.photoSources.delete(key);
+  }
+  async readPhoto(id: string, resource: string): Promise<PhotoBytes> {
+    if (!this.vault.get(id)) throw new ApiError(404, "Konto nicht gefunden.");
+    const key = `${id}:${resource}`;
+    let source = this.photoSources.get(key);
+    if (!source || source.until < Date.now()) {
+      await this.get(id, resource); source = this.photoSources.get(key);
+    }
+    if (!source) throw new ApiError(404, "Kein Kontaktfoto vorhanden.");
+    // Coalesce the list/detail requests. Do not retain downloaded photos on disk.
+    let pending = this.photoRequests.get(source.url);
+    if (!pending) {
+      const url = source.url;
+      pending = fetchContactPhoto(url).finally(() => this.photoRequests.delete(url));
+      this.photoRequests.set(url, pending);
+    }
+    return pending;
+  }
+  async updatePhoto(id: string, resource: string, etag: string, bytes: Buffer | null) {
+    const latest = await this.get(id, resource);
+    if (!etag || version(latest) !== etag) throw new ApiError(409, "Der Kontakt wurde inzwischen geändert. Bitte aktualisieren und das Foto erneut prüfen.");
+    if (!bytes && !contactPhoto(latest)) return latest;
+    const client = this.client(id);
+    const response = await client.request<{ person?: Person }>({
+      timeout: 20_000,
+      url: `https://people.googleapis.com/v1/${resource}:${bytes ? "updateContactPhoto" : "deleteContactPhoto"}`,
+      method: bytes ? "PATCH" : "DELETE",
+      ...(bytes ? { data: { photoBytes: bytes.toString("base64"), personFields: fields, sources: ["READ_SOURCE_TYPE_CONTACT"] } } : { params: { personFields: fields, sources: ["READ_SOURCE_TYPE_CONTACT"] } }),
+    });
+    const updated = response.data.person?.resourceName === resource ? response.data.person : await this.get(id, resource);
+    this.rememberPhoto(id, updated);
+    if (!!contactPhoto(updated) !== !!bytes) throw new ApiError(502, "Google hat die Fotoänderung noch nicht bestätigt. Bitte aktualisieren, bevor Du es erneut versuchst.");
+    return updated;
+  }
   constructor(
     private vault: Vault,
     private clientId: string,
@@ -82,6 +129,7 @@ export class GoogleProvider implements ContactsProvider {
       url: `https://people.googleapis.com/v1/${resource}`,
       params: { personFields: fields, sources: "READ_SOURCE_TYPE_CONTACT" },
     });
+    this.rememberPhoto(id, r.data);
     return r.data;
   }
   async list(id: string) {
@@ -102,6 +150,7 @@ export class GoogleProvider implements ContactsProvider {
           pageToken,
         },
       });
+      for (const person of r.data.connections ?? []) this.rememberPhoto(id, person);
       people.push(...(r.data.connections ?? []));
       pageToken = r.data.nextPageToken;
     } while (pageToken);

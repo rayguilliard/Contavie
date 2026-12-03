@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Account, Contact, ContactFailure, ContactLabel, MoveResult, BatchMove, BulkLabelItem } from "../shared/types";
-import { contactKey, displayName, favorite, version, labelKey, hasLabel, groupLabels, hasLabelView } from "../shared/types";
+import { contactPhoto, contactKey, displayName, favorite, version, labelKey, hasLabel, groupLabels, hasLabelView } from "../shared/types";
 import { contactsWithoutLabels, UNLABELED_FILTER } from "./label-filter";
 import { selectionActionState } from "./action-state";
+import { useAutoDismiss } from "./useAutoDismiss";
 import { api, setCsrf, type Session } from "./api";
 import { Sidebar } from "./components/Sidebar";
+import { BirthdayCalendar } from "./components/BirthdayCalendar";
 import { ContactList } from "./components/ContactList";
 import { ContactDetail } from "./components/ContactDetail";
 import { BulkLabelDialog } from "./components/BulkLabelDialog";
 import { BulkMoveDialog, type BulkIntent } from "./components/BulkMoveDialog";
 import { MoveContactDialog } from "./components/MoveContactDialog";
+import { ContactPhotoDialog } from "./components/ContactPhotoDialog";
 import { ContactEditor } from "./components/ContactEditor";
 import { AccountSettings } from "./components/AccountSettings";
 import { Login } from "./components/Login";
@@ -79,13 +82,14 @@ function Workspace({
     [favorites, setFavorites] = useState(false),
     [query, setQuery] = useState(""),
     [selected, setSelected] = useState("");
+  const [view, setView] = useState<"contacts" | "birthdays">("contacts");
   const [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
-    [notice, setNotice] = useState(""),
     [settings, setSettings] = useState(false),
     [creatingLabel, setCreatingLabel] = useState(false),
     [deletingLabels, setDeletingLabels] = useState<ContactLabel[] | null>(null),
     [managingLabels, setManagingLabels] = useState<Contact | null>(null),
+    [managingPhoto, setManagingPhoto] = useState<Contact | null>(null),
     [editor, setEditor] = useState<"new" | "edit" | null>(null),
     [marked, setMarked] = useState<Set<string>>(() => new Set()),
     [removeLabels, setRemoveLabels] = useState(false),
@@ -98,6 +102,9 @@ function Workspace({
     [deleteBusy, setDeleteBusy] = useState(false),
     [deleteError, setDeleteError] = useState(""),
     [mobileDetail, setMobileDetail] = useState(false);
+  const feedback = useAutoDismiss<string>();
+  const completion = useAutoDismiss<BatchMove>();
+  const { value: notice, show: setNotice } = feedback;
   const request = useRef(0);
   const load = useCallback(async () => {
     const generation = ++request.current;
@@ -142,13 +149,14 @@ function Workspace({
               "Google-Konto konnte nicht verbunden werden. Bitte die Google-Konfiguration prüfen und erneut versuchen.",
           } as Record<string, string>
         )[state] || "",
+        state !== "connected" && state !== "cancelled",
       );
       history.replaceState(null, "", "/");
     }
     return () => {
       request.current++;
     };
-  }, [load]);
+  }, [load, setNotice]);
   const labelViews = useMemo(() => groupLabels(labels, accountId), [labels, accountId]);
   const activeLabelView = labelViews.find((view) => view.key === selectedLabel);
   const withoutLabels = selectedLabel === UNLABELED_FILTER;
@@ -197,9 +205,12 @@ function Workspace({
   const batchSnapshot = useRef<BatchMove[]>([]);
   const updateBatches = useCallback((next: BatchMove[]) => {
     const refresh = next.some((b) => b.status !== "running" && batchSnapshot.current.some((old) => old.id === b.id && (old.status !== b.status || old.items.filter((i) => i.status === "moved").length !== b.items.filter((i) => i.status === "moved").length)));
+    const finished = next.slice().reverse().find((b) => (b.status === "done" || b.status === "cancelled") && batchSnapshot.current.some((old) => old.id === b.id && old.status !== b.status));
+    if (next.some((b) => b.status === "running" || b.status === "paused")) completion.dismiss();
+    else if (finished) completion.show(finished);
     batchSnapshot.current = next; setBatches(next);
     if (refresh) { void load(); }
-  }, [load]);
+  }, [load, completion.show, completion.dismiss]);
   useEffect(() => {
     let stopped = false;
     api<BatchMove[]>("/api/move-batches").then((next) => { if (!stopped) updateBatches(next); }).catch(() => {});
@@ -310,7 +321,7 @@ function Workspace({
     setAccountId(result.contact?.accountId || "");
     setSelected(result.contact ? contactKey(result.contact) : "");
     setQuery(""); setFavorites(false); setSelectedLabel("");
-    setMoving(null); setLoading(false); setNotice(result.message);
+    setMoving(null); setLoading(false); setNotice(result.message, result.status !== "moved");
     // A fresh read also brings newly created labels into the navigator.
     void load();
   }
@@ -340,6 +351,7 @@ function Workspace({
         deleteLabel={setDeletingLabels}
         deleteLabelsDisabled={loading || !!failures.length || !!labelFailures.length || !!error}
         chooseLabel={(label) => {
+          setView("contacts");
           setMarked(new Set());
           setSelectedLabel(label || "");
           setFavorites(false);
@@ -347,8 +359,11 @@ function Workspace({
           setSelected("");
           setMobileDetail(false);
         }}
+        birthdays={view === "birthdays"}
+        showBirthdays={() => { setView("birthdays"); setFavorites(false); setSelectedLabel(""); setQuery(""); setMarked(new Set()); setMobileDetail(false); }}
         favorites={favorites}
         choose={(id, f = false) => {
+          if (!id || f) setView("contacts");
           setMarked(new Set());
           setAccountId(id);
           setSelectedLabel((key) => id && !f && key === UNLABELED_FILTER ? key : "");
@@ -364,13 +379,13 @@ function Workspace({
       <main className="workspace-main">
         <div className="messages">
           {openBatch ? <div className="notice batch-notice" role="status"><span>Sammelverschiebung {openBatch.status === "running" ? "läuft" : "pausiert"}: {openBatch.items.filter((i) => i.status === "moved").length} / {openBatch.items.length}</span><button className="text-button" onClick={() => { setBulkIntent(null); setBatchId(openBatch.id); }}>Fortschritt öffnen</button></div> : null}
-          {!openBatch && batches.length ? <div className="notice batch-notice"><span>Letzte Sammelverschiebung: {batches.at(-1)!.items.filter((i) => i.status === "moved").length} / {batches.at(-1)!.items.length} Kontakte{batches.at(-1)!.status === "cancelled" ? " · Rest abgebrochen" : " · abgeschlossen"}</span><button className="text-button" onClick={() => { setBulkIntent(null); setBatchId(batches.at(-1)!.id); }}>Ergebnis ansehen</button></div> : null}
+          {!openBatch && completion.value ? <div className="notice batch-notice" role="status" {...completion.interaction}><span>Letzte Sammelverschiebung: {completion.value.items.filter((i) => i.status === "moved").length} / {completion.value.items.length} Kontakte{completion.value.status === "cancelled" ? " · Rest abgebrochen" : " · abgeschlossen"}</span><button className="text-button" onClick={() => { setBulkIntent(null); setBatchId(completion.value!.id); }}>Ergebnis ansehen</button><button className="icon-button" aria-label="Abschlussmeldung schließen" onClick={completion.dismiss}>×</button></div> : null}
           {notice ? (
-            <div className="notice" role="status">
+            <div className="notice" role="status" {...feedback.interaction}>
               {notice}
               <button
                 aria-label="Hinweis schließen"
-                onClick={() => setNotice("")}
+                onClick={feedback.dismiss}
               >
                 ×
               </button>
@@ -403,7 +418,7 @@ function Workspace({
             </div>
           ) : null}
         </div>
-        <div className="panes">
+        {view === "birthdays" ? <BirthdayCalendar contacts={filtered} accounts={accounts} accountId={accountId} chooseAccount={setAccountId} query={query} setQuery={setQuery} openContact={(contact) => { setSelected(contactKey(contact)); setView("contacts"); setMobileDetail(true); }} refresh={load} loading={loading} incomplete={!!error || failures.some((f) => !accountId || !f.accountId || f.accountId === accountId)} /> : <div className="panes">
           <ContactList
             contacts={filtered}
             marked={marked}
@@ -451,6 +466,7 @@ function Workspace({
             labelsBusy={loading}
             removeLabels={() => { if (current) { setRemoveLabels(true); setLabelSelection([current]); } }}
             manageLabels={() => setManagingLabels(current || null)}
+            managePhoto={() => setManagingPhoto(current || null)}
             account={accounts.find((a) => a.id === current?.accountId)}
             edit={() => setEditor("edit")}
             move={() => setMoving(current || null)}
@@ -462,17 +478,20 @@ function Workspace({
             back={() => setMobileDetail(false)}
             connect={connect}
           />
-        </div>
+        </div>}
       </main>
-      {labelSelection ? <BulkLabelDialog assigned={!removeLabels} contacts={labelSelection} accounts={accounts} labels={labels} close={() => setLabelSelection(null)} changed={bulkLabelsChanged} created={labelCreated} finished={(assigned, total) => setNotice(removeLabels ? `Labelzuordnung bei ${assigned} von ${total} Kontakten entfernt.` : `Label bei ${assigned} von ${total} ausgewählten Kontakten bestätigt.`)} /> : null}
+      {labelSelection ? <BulkLabelDialog assigned={!removeLabels} contacts={labelSelection} accounts={accounts} labels={labels} close={() => setLabelSelection(null)} changed={bulkLabelsChanged} created={labelCreated} finished={(assigned, total) => setNotice(removeLabels ? `Labelzuordnung bei ${assigned} von ${total} Kontakten entfernt.` : `Label bei ${assigned} von ${total} ausgewählten Kontakten bestätigt.`, assigned !== total)} /> : null}
       {bulkIntent || batchId ? <BulkMoveDialog key={batchId || "preview"} intent={bulkIntent} batch={batches.find((b) => b.id === batchId)} accounts={accounts} close={() => { setBulkIntent(null); setBatchId(""); }} changed={(batch) => { updateBatches([...batchSnapshot.current.filter((b) => b.id !== batch.id), batch]); setBulkIntent(null); setBatchId(batch.id); }} /> : null}
       {moving ? <MoveContactDialog contact={moving} accounts={accounts} close={() => setMoving(null)} moved={moved} /> : null}
       {deletingLabels ? <DeleteEmptyLabelDialog labels={deletingLabels} accounts={accounts} close={() => setDeletingLabels(null)} deleted={emptyLabelDeleted} reload={load} /> : null}
       {creatingLabel ? <CreateLabelDialog accounts={accounts} initialAccount={accountId} close={() => setCreatingLabel(false)} created={labelCreated} /> : null}
+      {managingPhoto ? <ContactPhotoDialog key={contactKey(managingPhoto)} contact={managingPhoto} account={accounts.find((a) => a.id === managingPhoto.accountId)} close={() => setManagingPhoto(null)} reload={load} changed={(contact) => { request.current++; setLoading(false); setContacts((list) => list.map((c) => contactKey(c) === contactKey(contact) ? contact : c)); setManagingPhoto(null); setNotice(contactPhoto(contact.person) ? "Kontaktfoto bei Google gespeichert." : "Kontaktfoto bei Google entfernt."); }} /> : null}
       {managingLabels ? <ContactLabelsDialog contact={managingLabels} account={accounts.find((a) => a.id === managingLabels.accountId)} labels={labels} close={() => setManagingLabels(null)} changed={labelMembershipChanged} reload={load} /> : null}
       {settings ? (
         <AccountSettings
           accounts={accounts}
+          batches={batches}
+          openBatch={(id) => { setSettings(false); setBulkIntent(null); setBatchId(id); }}
           close={() => setSettings(false)}
           changed={setAccounts}
           removed={disconnected}
