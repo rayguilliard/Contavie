@@ -2,6 +2,7 @@
 
 [Zur Projektübersicht](../README.md) · [Installation und Betrieb](installation.md)
 
+- [Kontaktverknüpfungen](#kontaktverknüpfungen)
 - [Geburtstagskalender](#geburtstagskalender)
 - [Kontaktfotos](#kontaktfotos)
 - [Google-Labels verwalten](#google-labels-verwalten)
@@ -114,3 +115,14 @@ Schreibzugriffe prüfen die aktuelle Kontaktversion und laufen in der bestehende
 **Nächste Geburtstage** sortiert unabhängig vom sichtbaren Monat ab heute, einschließlich Jahreswechsel. Die Kontoauswahl und Suche gelten für beide Bereiche. Kontofarbe und Kontoname zeigen die Herkunft; gleiche Kontakte in verschiedenen Konten bleiben getrennte Einträge. Monatsansicht und Alter berücksichtigen das gewählte Kalenderjahr. Ohne Geburtsjahr erscheint kein erfundenes Alter. Geburtstage am 29. Februar werden in Jahren ohne Schalttag am 28. Februar angezeigt und entsprechend gekennzeichnet. Die Berechnung verwendet Europe/Berlin; die Ansicht aktualisiert das heutige Datum auch nach Mitternacht.
 
 Nur vollständige, gültige Tag-/Monatsangaben werden eingeordnet; reine Texte und unvollständige Angaben werden mit einem Hinweis gezählt. Bei Abruffehlern ist der Kalender ausdrücklich als unvollständig markiert. **Geburtstage aktualisieren** liest die bestehenden Kontaktdaten erneut. Der Kalender benötigt keine weitere Google-Freigabe, erzeugt keine Google-Kalendertermine und verändert keine Geburtstagsdaten.
+
+
+## Kontaktverknüpfungen
+
+Im Kontakt stehen unter **Verknüpfungen** die gespeicherten Immich-, Facebook- und LinkedIn-Profile sowie **WhatsApp öffnen**. **Verknüpfungen bearbeiten** öffnet die Verwaltung im angezeigten Google-Konto. Die Profiladressen werden als Websites im Google-Kontakt gespeichert. Andere Websites bleiben erhalten; beim Verschieben eines Kontakts werden diese Verknüpfungen mit übertragen.
+
+Für Immich die Person in der eigenen Immich-Oberfläche öffnen und deren vollständige HTTPS-Adresse (`…/people/Personen-ID`) einfügen. Für Facebook und LinkedIn direkte Profiladressen verwenden. Mehrere Profile pro Dienst können hinzugefügt und einzeln entfernt werden. Erst **Bei Google speichern** übernimmt Änderungen; ein leeres Profilfeld entfernt die entsprechende Verknüpfung. Es werden ausschließlich die geänderten Dienste gespeichert und vorher aktuelle Kontaktversionen geprüft.
+
+Für WhatsApp werden die aktuellen internationalen Telefonnummern des Kontakts angeboten. Bei einer einzigen gültigen Nummer ist der Chat-Link sofort verfügbar; bei mehreren Nummern lässt sich eine bevorzugte Nummer speichern. Fehlt diese später im Kontakt, muss die Auswahl erneut geprüft werden. Lokale Nummern werden nicht durch ein geratenes Land ergänzt. Das Öffnen eines Links sendet keine Nachricht und bestätigt nicht, dass die Person WhatsApp nutzt.
+
+Profiladressen müssen HTTPS verwenden; Zugangsdaten in URLs, Skript-Links und fremde Facebook-/LinkedIn-Domains werden abgewiesen. Die App ruft über diese Verknüpfungen keine fremden Profilseiten oder Immich-Bilder automatisch ab und benötigt dafür keinen zusätzlichen Immich-API-Schlüssel. Externe Links öffnen sich erst nach einem Klick. Die Einbindung ist eine Profilverknüpfung, kein automatischer Fotoabgleich.

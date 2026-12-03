@@ -54,6 +54,7 @@ Die Screenshots zeigen die lokale Demo mit ausschließlich erfundenen Kontakten 
 | Verschieben | Einzelne Kontakte, Mehrfachauswahl oder alle Mitglieder eines Labels in ein anderes Konto übertragen |
 | Kontakte | Anlegen, bearbeiten und mit Bestätigung löschen |
 | Geburtstagskalender | Monatsansicht, nächste Geburtstage, Kontofilter und direkter Kontaktaufruf |
+| Profilverknüpfungen | Immich, Facebook und LinkedIn verwalten; WhatsApp über die Kontaktnummer öffnen |
 | Kontaktfotos | Anzeigen, mit Vorschau hochladen/ersetzen und bestätigt entfernen |
 | Details | Mehrere E-Mails, Telefonnummern und Adressen; Firma, Position, Geburtstag und Notizen |
 | Darstellung | Deutsche Oberfläche mit mobiler Ansicht |

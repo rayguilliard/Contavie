@@ -12,6 +12,7 @@ import { ContactDetail } from "./components/ContactDetail";
 import { BulkLabelDialog } from "./components/BulkLabelDialog";
 import { BulkMoveDialog, type BulkIntent } from "./components/BulkMoveDialog";
 import { MoveContactDialog } from "./components/MoveContactDialog";
+import { ContactProfilesDialog } from "./components/ContactProfiles";
 import { ContactPhotoDialog } from "./components/ContactPhotoDialog";
 import { ContactEditor } from "./components/ContactEditor";
 import { AccountSettings } from "./components/AccountSettings";
@@ -89,6 +90,7 @@ function Workspace({
     [creatingLabel, setCreatingLabel] = useState(false),
     [deletingLabels, setDeletingLabels] = useState<ContactLabel[] | null>(null),
     [managingLabels, setManagingLabels] = useState<Contact | null>(null),
+    [managingProfiles, setManagingProfiles] = useState<Contact | null>(null),
     [managingPhoto, setManagingPhoto] = useState<Contact | null>(null),
     [editor, setEditor] = useState<"new" | "edit" | null>(null),
     [marked, setMarked] = useState<Set<string>>(() => new Set()),
@@ -466,6 +468,7 @@ function Workspace({
             labelsBusy={loading}
             removeLabels={() => { if (current) { setRemoveLabels(true); setLabelSelection([current]); } }}
             manageLabels={() => setManagingLabels(current || null)}
+            manageProfiles={() => setManagingProfiles(current || null)}
             managePhoto={() => setManagingPhoto(current || null)}
             account={accounts.find((a) => a.id === current?.accountId)}
             edit={() => setEditor("edit")}
@@ -485,6 +488,7 @@ function Workspace({
       {moving ? <MoveContactDialog contact={moving} accounts={accounts} close={() => setMoving(null)} moved={moved} /> : null}
       {deletingLabels ? <DeleteEmptyLabelDialog labels={deletingLabels} accounts={accounts} close={() => setDeletingLabels(null)} deleted={emptyLabelDeleted} reload={load} /> : null}
       {creatingLabel ? <CreateLabelDialog accounts={accounts} initialAccount={accountId} close={() => setCreatingLabel(false)} created={labelCreated} /> : null}
+      {managingProfiles ? <ContactProfilesDialog key={contactKey(managingProfiles)} contact={managingProfiles} account={accounts.find((a) => a.id === managingProfiles.accountId)} close={() => setManagingProfiles(null)} reload={load} changed={(contact) => { request.current++; setLoading(false); setContacts((list) => list.map((c) => contactKey(c) === contactKey(contact) ? contact : c)); setManagingProfiles(null); setNotice("Verknüpfungen bei Google gespeichert."); }} /> : null}
       {managingPhoto ? <ContactPhotoDialog key={contactKey(managingPhoto)} contact={managingPhoto} account={accounts.find((a) => a.id === managingPhoto.accountId)} close={() => setManagingPhoto(null)} reload={load} changed={(contact) => { request.current++; setLoading(false); setContacts((list) => list.map((c) => contactKey(c) === contactKey(contact) ? contact : c)); setManagingPhoto(null); setNotice(contactPhoto(contact.person) ? "Kontaktfoto bei Google gespeichert." : "Kontaktfoto bei Google entfernt."); }} /> : null}
       {managingLabels ? <ContactLabelsDialog contact={managingLabels} account={accounts.find((a) => a.id === managingLabels.accountId)} labels={labels} close={() => setManagingLabels(null)} changed={labelMembershipChanged} reload={load} /> : null}
       {settings ? (

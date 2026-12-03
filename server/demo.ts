@@ -1,3 +1,4 @@
+import { mergeProfileUrls } from "../shared/profile-links.ts";
 import { ApiError } from "./security.ts";
 import { version, type Changes, type Person, type ContactLabel } from "../shared/types.ts";
 import type { ContactsProvider } from "./provider.ts";
@@ -123,6 +124,12 @@ export function demoProvider(vault: Vault): ContactsProvider {
         p.photos = [{ url, default: false }];
         p.metadata = { sources: [{ type: "CONTACT", etag: crypto.randomUUID() }] };
       },
+    },
+    updateProfileLinks: async (id, resource, etag, changes) => {
+      const person = find(id, resource, etag);
+      try { person.urls = mergeProfileUrls(person, changes); } catch (error) { throw new ApiError(400, (error as Error).message); }
+      person.metadata = { sources: [{ type: "CONTACT", etag: crypto.randomUUID() }] };
+      return structuredClone(person);
     },
     readPhoto: async (id, resource) => {
       const person = data.get(id)?.find((p) => p.resourceName === resource);

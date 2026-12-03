@@ -16,6 +16,7 @@ import {
 import type { ReactNode } from "react";
 import type { Account, Contact, ContactLabel } from "../../shared/types";
 import { contactPhoto, displayName, hasLabel, labelKey } from "../../shared/types";
+import { ContactProfiles } from "./ContactProfiles";
 import { AccountLabel, Avatar } from "./Primitives";
 function Row({
   icon,
@@ -64,6 +65,7 @@ export function ContactDetail({
   labels,
   manageLabels,
   managePhoto,
+  manageProfiles,
   removeLabels,
   labelsBusy,
   edit,
@@ -78,6 +80,7 @@ export function ContactDetail({
   labels: ContactLabel[];
   manageLabels: () => void;
   managePhoto: () => void;
+  manageProfiles: () => void;
   removeLabels: () => void;
   labelsBusy: boolean;
   edit: () => void;
@@ -133,6 +136,7 @@ export function ContactDetail({
             <button className="text-button photo-action" onClick={managePhoto} disabled={labelsBusy}><Camera size={16} />{contactPhoto(p) ? "Foto ändern" : "Foto hinzufügen"}</button>
           </div>
         </div>
+        <ContactProfiles contact={contact} manage={manageProfiles} disabled={labelsBusy} />
         <div className="detail-fields">
           <Row icon={<Tag />} label="Labels">
             <div className="contact-labels">{contactLabels.length ? contactLabels.map((label) => (

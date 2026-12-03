@@ -1,3 +1,4 @@
+import { mergeProfileUrls, validateProfileChanges, profileChangesConfirmed, type ProfileChanges } from "../shared/profile-links.ts";
 import { OAuth2Client } from "google-auth-library";
 import { transferFields, type TransferData, markerKey } from "./transfer-data.ts";
 import { fetchContactPhoto, type PhotoBytes } from "./photos.ts";
@@ -13,7 +14,7 @@ import {
 } from "../shared/types.ts";
 
 export const fields =
-  "metadata,names,emailAddresses,phoneNumbers,addresses,birthdays,biographies,organizations,memberships,photos";
+  "metadata,names,emailAddresses,phoneNumbers,addresses,birthdays,biographies,organizations,memberships,photos,urls";
 export interface ContactTransferProvider {
   read(accountId: string, resource: string): Promise<Person>;
   create(accountId: string, data: TransferData): Promise<Person>;
@@ -21,6 +22,7 @@ export interface ContactTransferProvider {
   photo(accountId: string, resource: string, url: string): Promise<void>;
 }
 export interface ContactsProvider {
+  updateProfileLinks?(accountId: string, resource: string, etag: string, changes: ProfileChanges): Promise<Person>;
   readPhoto?(accountId: string, resource: string): Promise<PhotoBytes>;
   updatePhoto?(accountId: string, resource: string, etag: string, bytes: Buffer | null): Promise<Person>;
   deleteEmptyLabel?(accountId: string, labelResource: string): Promise<void>;
@@ -101,6 +103,23 @@ export class GoogleProvider implements ContactsProvider {
     const updated = response.data.person?.resourceName === resource ? response.data.person : await this.get(id, resource);
     this.rememberPhoto(id, updated);
     if (!!contactPhoto(updated) !== !!bytes) throw new ApiError(502, "Google hat die Fotoänderung noch nicht bestätigt. Bitte aktualisieren, bevor Du es erneut versuchst.");
+    return updated;
+  }
+  async updateProfileLinks(id: string, resource: string, etag: string, changes: ProfileChanges) {
+    const latest = await this.get(id, resource);
+    if (!etag || version(latest) !== etag) throw new ApiError(409, "Der Kontakt wurde inzwischen geändert. Bitte aktualisieren und die Verknüpfungen erneut prüfen.");
+    let normalized: ProfileChanges, urls: Person["urls"];
+    try { normalized = validateProfileChanges(latest, changes); urls = mergeProfileUrls(latest, normalized); }
+    catch (error) { throw new ApiError(400, (error as Error).message); }
+    if (profileChangesConfirmed(latest, normalized)) return latest;
+    const response = await this.client(id).request<Person>({
+      timeout: 20_000,
+      url: `https://people.googleapis.com/v1/${resource}:updateContact`, method: "PATCH",
+      params: { updatePersonFields: "urls", personFields: fields, sources: "READ_SOURCE_TYPE_CONTACT" },
+      data: { resourceName: resource, etag: latest.etag, metadata: latest.metadata, urls },
+    });
+    const updated = response.data.resourceName === resource ? response.data : await this.get(id, resource);
+    if (!profileChangesConfirmed(updated, normalized)) throw new ApiError(502, "Google hat die Verknüpfungen noch nicht bestätigt. Bitte aktualisieren, bevor Du es erneut versuchst.");
     return updated;
   }
   constructor(

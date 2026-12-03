@@ -1437,3 +1437,18 @@ dialog p {
   .birthday-upcoming { padding:16px; }
   .birthday-person-copy strong { font-size:13px; }
 }
+
+.contact-profiles { padding:18px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+.profile-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
+.profile-heading h3 { display:flex; align-items:center; gap:8px; margin:0; font-size:15px; }
+.profile-shortcuts { display:flex; flex-wrap:wrap; gap:8px; }
+.profile-shortcuts .secondary { display:inline-flex; align-items:center; gap:7px; padding:8px 11px; font-size:13px; }
+.contact-profiles > p { font-size:13px; margin-bottom:0; }
+.profile-editor-group { padding:14px 0; border:0; border-bottom:1px solid var(--line); margin:18px 0; min-width:0; }
+.profile-editor-group legend { display:flex; align-items:center; gap:8px; font-weight:600; }
+.profile-editor-group > p { font-size:12px; }
+.profile-input-row { display:flex; align-items:flex-end; gap:8px; margin-bottom:10px; }
+.profile-input-row .profile-url-label { flex:1; min-width:0; margin:0; }
+.profile-input-row .icon-button { margin-bottom:4px; flex:none; }
+.profile-editor-group .text-button { display:inline-flex; align-items:center; gap:5px; font-size:13px; }
+@media (max-width:740px) { .profile-shortcuts { gap:8px; } .profile-shortcuts .secondary { min-height:40px; } .profile-heading > button { font-size:13px; } }

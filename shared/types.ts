@@ -51,6 +51,7 @@ export interface Person {
   memberships?: {
     contactGroupMembership?: { contactGroupResourceName?: string };
   }[];
+  urls?: Value[];
   photos?: { url?: string; default?: boolean; metadata?: { source?: { type?: string }; primary?: boolean } }[];
   [key: string]: unknown;
 }

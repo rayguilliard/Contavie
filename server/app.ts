@@ -512,6 +512,17 @@ export function createApp(
     });
     res.json(result);
   });
+  app.patch("/api/accounts/:id/contacts/:contactId/profile-links", async (req, res) => {
+    const id = resourceId.parse(req.params.id), contact = resourceId.parse(req.params.contactId);
+    const links = z.array(z.string().min(1).max(2048)).max(10);
+    const body = z.object({ etag: z.string().min(1).max(1000), changes: z.object({ immich: links.optional(), facebook: links.optional(), linkedin: links.optional(), whatsapp: links.max(1).optional() }).strict().refine((value) => Object.keys(value).length > 0, "Keine Änderungen") }).strict().parse(req.body);
+    const person = await queue.run(id, async () => {
+      if (!vault.get(id)) throw new ApiError(404, "Konto nicht gefunden.");
+      if (!provider.updateProfileLinks) throw new ApiError(503, "Profilverknüpfungen sind derzeit nicht verfügbar.");
+      return provider.updateProfileLinks(id, `people/${contact}`, body.etag, body.changes);
+    });
+    res.json({ accountId: id, person });
+  });
   app.get("/api/accounts/:id/contacts/:contactId/photo", async (req, res) => {
     const id = resourceId.parse(req.params.id), contact = resourceId.parse(req.params.contactId);
     if (!vault.get(id)) throw new ApiError(404, "Konto nicht gefunden.");
